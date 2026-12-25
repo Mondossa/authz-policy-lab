@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions;
+
+use App\Models\IdempotencyKey;
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use App\Tenancy\OrganizationContext;
+use Closure;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response;
+
+class IdempotentMutation
+{
+    public function __construct(private readonly OrganizationContext $context, private readonly AuditTrail $audit) {}
+
+    /**
+     * @param  Closure(): array{status: int, body: ?array<string, mixed>, subject_id: int}  $mutate
+     */
+    public function handle(
+        Organization $organization,
+        User $user,
+        string $ability,
+        string $operation,
+        string $key,
+        string $fingerprint,
+        Closure $mutate,
+    ): Response {
+        $organizationId = $organization->getKey();
+        abort_unless($this->context->id() === $organizationId, 404);
+
+        $stored = DB::transaction(function () use ($organization, $organizationId, $user, $ability, $operation, $key, $fingerprint, $mutate): IdempotencyKey {
+            Organization::query()->lockForUpdate()->findOrFail($organizationId);
+            $membership = Membership::query()->whereBelongsTo($user)->lockForUpdate()->firstOrFail();
+            Gate::forUser($user)->authorize($ability, $organization);
+            $keyHash = hash('sha256', $key);
+
+            $existing = IdempotencyKey::query()
+                ->where('user_id', $user->getKey())
+                ->where('operation', $operation)
+                ->where('key_hash', $keyHash)
+                ->first();
+
+            if ($existing !== null) {
+                abort_if($existing->expires_at->lte(now()), 409, 'The idempotency key has expired and is awaiting cleanup.');
+                abort_unless(hash_equals($existing->fingerprint, $fingerprint), 422, 'The idempotency key was used with a different payload or target.');
+
+                return $existing;
+            }
+
+            $result = $mutate();
+            $stored = new IdempotencyKey;
+            $stored->forceFill([
+                'organization_id' => $organizationId,
+                'user_id' => $user->getKey(),
+                'operation' => $operation,
+                'key_hash' => $keyHash,
+                'fingerprint' => $fingerprint,
+                'status' => $result['status'],
+                'body' => $result['body'],
+                'expires_at' => now()->addDay(),
+            ])->save();
+
+            $this->audit->append($organizationId, $membership->role, $operation, $result['subject_id']);
+
+            return $stored;
+        }, attempts: 3);
+
+        return $stored->status === 204
+            ? response()->noContent()
+            : response()->json($stored->body, $stored->status);
+    }
+
+    public function pruneExpired(): void
+    {
+        $cutoff = now();
+
+        foreach (Organization::query()->select('id')->lazyById() as $organization) {
+            $this->context->run($organization->getKey(), static function () use ($organization, $cutoff): void {
+                DB::transaction(static function () use ($organization, $cutoff): void {
+                    if (Organization::query()->lockForUpdate()->find($organization->getKey()) !== null) {
+                        IdempotencyKey::query()->where('expires_at', '<=', $cutoff)->delete();
+                    }
+                }, attempts: 3);
+            });
+        }
+    }
+}
