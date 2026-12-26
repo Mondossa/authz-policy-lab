@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests;
+
+use App\Enums\OrganizationRole;
+use Illuminate\Validation\Rule;
+
+class PlaygroundMutationRequest extends CatalogMutationRequest
+{
+    public function ability(): string
+    {
+        return str_starts_with($this->operation(), 'memberships.')
+            ? 'manageMemberships'
+            : parent::ability();
+    }
+
+    public function operation(): string
+    {
+        return str($this->route()->getName())->after('playground.')->toString();
+    }
+
+    /** @return array<string, mixed> */
+    public function validationData(): array
+    {
+        return $this->request->all();
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        $rules = match ($this->operation()) {
+            'memberships.store' => [
+                'email' => ['required', 'string', 'email', 'max:255'],
+                'role' => ['required', Rule::enum(OrganizationRole::class)],
+            ],
+            'memberships.update' => ['role' => ['required', Rule::enum(OrganizationRole::class)]],
+            'memberships.destroy' => ['confirm_revoke' => ['accepted']],
+            'resources.destroy' => ['confirm_delete' => ['accepted']],
+            default => parent::rules(),
+        };
+
+        return $rules + ['idempotency_key' => ['required', 'uuid']];
+    }
+
+    public function idempotencyKey(): string
+    {
+        return $this->validated('idempotency_key');
+    }
+
+    /** @param list<?string> $target */
+    public function payloadFingerprint(array $target): string
+    {
+        $fields = $this->safe()->except('idempotency_key');
+        ksort($fields);
+
+        return hash('sha256', json_encode([$target, $fields], JSON_THROW_ON_ERROR));
+    }
+}

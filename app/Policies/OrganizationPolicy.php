@@ -34,6 +34,11 @@ class OrganizationPolicy
         ]);
     }
 
+    public function manageMemberships(User $user, Organization $organization): Response
+    {
+        return $this->authorizeRoles($user, $organization, [OrganizationRole::OrgOwner->value]);
+    }
+
     public function exportAudit(User $user, Organization $organization): Response
     {
         return $this->authorizeRoles($user, $organization, [

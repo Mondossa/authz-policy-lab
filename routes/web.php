@@ -1,7 +1,52 @@
 <?php
 
+use App\Http\Controllers\AuditExportController;
+use App\Http\Controllers\PlaygroundAuditController;
+use App\Http\Controllers\PlaygroundCatalogController;
+use App\Http\Controllers\PlaygroundController;
+use App\Http\Controllers\PlaygroundMembershipController;
+use App\Http\Controllers\PlaygroundPolicyController;
+use App\Http\Controllers\PlaygroundSessionController;
+use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
+});
+
+Route::middleware('guest:web')->group(function (): void {
+    Route::get('/login', [PlaygroundSessionController::class, 'create'])->name('login');
+    Route::post('/login', [PlaygroundSessionController::class, 'store'])->middleware('throttle:6,1')->name('login.store');
+});
+
+Route::middleware('auth:web')->group(function (): void {
+    Route::post('/logout', [PlaygroundSessionController::class, 'destroy'])->name('logout');
+    Route::get('/playground', [PlaygroundController::class, 'index'])->name('playground.index');
+
+    Route::prefix('/playground/organizations/{organization}')
+        ->where(['organization' => '[0-9]+', 'resource' => '[0-9]+', 'resourceId' => '[0-9]+', 'policyId' => '[0-9]+', 'exportId' => '[0-9]+', 'membershipId' => '[0-9]+'])
+        ->middleware(ResolveOrganization::class)
+        ->scopeBindings()
+        ->name('playground.')
+        ->group(function (): void {
+            Route::get('/', [PlaygroundController::class, 'organization'])->name('organization');
+            Route::get('/manage/members', [PlaygroundMembershipController::class, 'index'])->name('memberships.index');
+            Route::post('/manage/members', [PlaygroundMembershipController::class, 'mutate'])->name('memberships.store');
+            Route::put('/manage/members/{membershipId}', [PlaygroundMembershipController::class, 'mutate'])->name('memberships.update');
+            Route::delete('/manage/members/{membershipId}', [PlaygroundMembershipController::class, 'mutate'])->name('memberships.destroy');
+            Route::get('/audit', [PlaygroundAuditController::class, 'index'])->name('audit.index');
+            Route::post('/audit/exports', [PlaygroundAuditController::class, 'store'])->name('audit-exports.store');
+            Route::get('/audit/exports/{exportId}', [AuditExportController::class, 'show'])->name('audit-exports.show');
+            Route::get('/resources/{resource}', [PlaygroundController::class, 'resource'])->name('resource');
+            Route::post('/resources/{resource}/evaluate', [PlaygroundController::class, 'evaluate'])->name('evaluate');
+            Route::get('/resources/{resource}/policies', [PlaygroundPolicyController::class, 'index'])->name('policies.index');
+            Route::get('/manage/resources', [PlaygroundCatalogController::class, 'index'])->name('resources.index');
+            Route::get('/manage/resources/{resource}/edit', [PlaygroundCatalogController::class, 'edit'])->name('resources.edit');
+            Route::post('/manage/resources', [PlaygroundCatalogController::class, 'mutate'])->name('resources.store');
+            Route::put('/manage/resources/{resourceId}', [PlaygroundCatalogController::class, 'mutate'])->name('resources.update');
+            Route::delete('/manage/resources/{resourceId}', [PlaygroundCatalogController::class, 'mutate'])->name('resources.destroy');
+            Route::post('/resources/{resourceId}/policies', [PlaygroundCatalogController::class, 'mutate'])->name('policies.store');
+            Route::put('/resources/{resourceId}/policies/{policyId}', [PlaygroundCatalogController::class, 'mutate'])->name('policies.update');
+            Route::delete('/resources/{resourceId}/policies/{policyId}', [PlaygroundCatalogController::class, 'mutate'])->name('policies.destroy');
+        });
 });

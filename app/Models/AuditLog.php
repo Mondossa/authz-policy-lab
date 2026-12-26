@@ -24,10 +24,10 @@ class AuditLog extends Model
         });
     }
 
-    /** @return array{organization_id: int, sequence: int, action: string, subject_id: int, actor_role: string, recorded_at: string, previous_hash: ?string} */
+    /** @return array{organization_id: int, sequence: int, action: string, subject_id: int, actor_role: string, recorded_at: string, previous_hash: ?string, policy_change?: array<string, mixed>} */
     public function chainFields(): array
     {
-        return [
+        $fields = [
             'organization_id' => (int) $this->organization_id,
             'sequence' => (int) $this->sequence,
             'action' => $this->action,
@@ -36,5 +36,19 @@ class AuditLog extends Model
             'recorded_at' => $this->recorded_at,
             'previous_hash' => $this->previous_hash,
         ];
+
+        $policyChange = $this->policy_change;
+        if ($policyChange !== null) {
+            ksort($policyChange, SORT_STRING);
+            $fields['policy_change'] = $policyChange;
+        }
+
+        return $fields;
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['policy_change' => 'array'];
     }
 }

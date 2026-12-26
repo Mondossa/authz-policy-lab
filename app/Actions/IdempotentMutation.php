@@ -19,7 +19,7 @@ class IdempotentMutation
     public function __construct(private readonly OrganizationContext $context, private readonly AuditTrail $audit) {}
 
     /**
-     * @param  Closure(): array{status: int, body: ?array<string, mixed>, subject_id: int}  $mutate
+     * @param  Closure(): array{status: int, body: ?array<string, mixed>, subject_id: int, policy_change?: array{action: string, conditional: bool, effect: string, resource_id: int, role: string}|null}  $mutate
      */
     public function handle(
         Organization $organization,
@@ -65,7 +65,7 @@ class IdempotentMutation
                 'expires_at' => now()->addDay(),
             ])->save();
 
-            $this->audit->append($organizationId, $membership->role, $operation, $result['subject_id']);
+            $this->audit->append($organizationId, $membership->role, $operation, $result['subject_id'], $result['policy_change'] ?? null);
 
             return $stored;
         }, attempts: 3);

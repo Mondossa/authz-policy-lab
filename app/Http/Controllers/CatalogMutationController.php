@@ -37,9 +37,13 @@ class CatalogMutationController extends Controller
             $request->payloadFingerprint([$resourceId, $policyId]),
             static function () use ($catalog, $organization, $operation, $resourceId, $policyId, $request): array {
                 $record = $catalog->handle($organization, $operation, $resourceId, $policyId, $request->validated());
+                $event = [
+                    'subject_id' => $record->getKey(),
+                    'policy_change' => $record instanceof Policy ? $record->auditDetails() : null,
+                ];
 
                 if (str_ends_with($operation, '.destroy')) {
-                    return ['status' => 204, 'body' => null, 'subject_id' => $record->getKey()];
+                    return ['status' => 204, 'body' => null] + $event;
                 }
 
                 $resource = $record instanceof Policy ? new PolicyResource($record) : new ResourceResource($record);
@@ -47,8 +51,7 @@ class CatalogMutationController extends Controller
                 return [
                     'status' => str_ends_with($operation, '.store') ? 201 : 200,
                     'body' => ['data' => $resource->resolve($request)],
-                    'subject_id' => $record->getKey(),
-                ];
+                ] + $event;
             },
         );
     }
