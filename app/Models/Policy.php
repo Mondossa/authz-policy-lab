@@ -36,6 +36,18 @@ class Policy extends Model
             && (! $this->owner_only || $ownsResource);
     }
 
+    /** @return array{action: string, conditional: bool, effect: string, resource_id: int, role: string} */
+    public function auditDetails(): array
+    {
+        return [
+            'action' => $this->action,
+            'conditional' => $this->environment !== null || $this->starts_at !== null || $this->ends_at !== null || $this->owner_only,
+            'effect' => $this->effect->value,
+            'resource_id' => (int) $this->resource_id,
+            'role' => $this->role->value,
+        ];
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {

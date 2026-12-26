@@ -59,7 +59,7 @@ class CatalogMutationRequest extends FormRequest
                 'ends_at' => [
                     'nullable',
                     'date_format:Y-m-d\TH:i:s\Z',
-                    Rule::when(($this->json()->all()['starts_at'] ?? null) !== null, ['after:starts_at']),
+                    Rule::when(($this->validationData()['starts_at'] ?? null) !== null, ['after:starts_at']),
                 ],
                 'owner_only' => ['sometimes', 'boolean'],
             ],

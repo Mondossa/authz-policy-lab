@@ -15,8 +15,14 @@ use RuntimeException;
 
 class AuditTrail
 {
-    public function append(int $organizationId, OrganizationRole $actorRole, string $action, int $subjectId): void
-    {
+    /** @param array{action: string, conditional: bool, effect: string, resource_id: int, role: string}|null $policyChange */
+    public function append(
+        int $organizationId,
+        OrganizationRole $actorRole,
+        string $action,
+        int $subjectId,
+        ?array $policyChange = null,
+    ): void {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Audit appends require an active mutation transaction.');
         }
@@ -31,6 +37,7 @@ class AuditTrail
             'actor_role' => $actorRole->value,
             'recorded_at' => now('UTC')->format('Y-m-d\TH:i:s\Z'),
             'previous_hash' => $previous?->hash,
+            'policy_change' => $policyChange,
         ]);
         $event->hash = $this->digest($event);
         $event->save();
