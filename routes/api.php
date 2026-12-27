@@ -2,14 +2,22 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\ApplicationAuthorizationController;
 use App\Http\Controllers\AuditExportController;
 use App\Http\Controllers\CatalogMutationController;
 use App\Http\Controllers\EvaluatePolicyController;
 use App\Http\Controllers\ListResourcePoliciesController;
 use App\Http\Controllers\ResourceController;
 use App\Http\Controllers\ShowOrganizationController;
+use App\Http\Middleware\ResolveApplicationOrganization;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/v1/organizations/{organization}/resources/{resource}/authorize', ApplicationAuthorizationController::class)
+    ->whereNumber(['organization', 'resource'])
+    ->middleware(['auth:sanctum', ResolveApplicationOrganization::class])
+    ->scopeBindings()
+    ->name('api.v1.organizations.resources.authorize');
 
 Route::prefix('/v1/organizations/{organization}')
     ->where([

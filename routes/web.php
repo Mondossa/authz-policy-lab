@@ -24,7 +24,7 @@ Route::middleware('auth:web')->group(function (): void {
     Route::get('/playground', [PlaygroundController::class, 'index'])->name('playground.index');
 
     Route::prefix('/playground/organizations/{organization}')
-        ->where(['organization' => '[0-9]+', 'resource' => '[0-9]+', 'resourceId' => '[0-9]+', 'policyId' => '[0-9]+', 'exportId' => '[0-9]+', 'membershipId' => '[0-9]+'])
+        ->where(['organization' => '[0-9]+', 'resource' => '[0-9]+', 'resourceId' => '[0-9]+', 'policy' => '[0-9]+', 'policyId' => '[0-9]+', 'exportId' => '[0-9]+', 'membershipId' => '[0-9]+'])
         ->middleware(ResolveOrganization::class)
         ->scopeBindings()
         ->name('playground.')
@@ -40,6 +40,9 @@ Route::middleware('auth:web')->group(function (): void {
             Route::get('/resources/{resource}', [PlaygroundController::class, 'resource'])->name('resource');
             Route::post('/resources/{resource}/evaluate', [PlaygroundController::class, 'evaluate'])->name('evaluate');
             Route::get('/resources/{resource}/policies', [PlaygroundPolicyController::class, 'index'])->name('policies.index');
+            Route::post('/resources/{resource}/policies/preview', [PlaygroundPolicyController::class, 'preview'])->name('policies.preview.store');
+            Route::put('/resources/{resource}/policies/{policy}/preview', [PlaygroundPolicyController::class, 'preview'])->name('policies.preview.update');
+            Route::delete('/resources/{resource}/policies/{policy}/preview', [PlaygroundPolicyController::class, 'preview'])->name('policies.preview.destroy');
             Route::get('/manage/resources', [PlaygroundCatalogController::class, 'index'])->name('resources.index');
             Route::get('/manage/resources/{resource}/edit', [PlaygroundCatalogController::class, 'edit'])->name('resources.edit');
             Route::post('/manage/resources', [PlaygroundCatalogController::class, 'mutate'])->name('resources.store');

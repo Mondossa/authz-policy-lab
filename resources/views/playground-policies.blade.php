@@ -30,7 +30,10 @@
             @csrf
             <input type="hidden" name="idempotency_key" value="{{ \Illuminate\Support\Str::uuid() }}">
             @include('playground-policy-fields', ['policy' => null])
-            <button class="rounded-md bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-900">Add policy</button>
+            <div class="flex flex-wrap gap-3">
+                <button type="submit" formaction="{{ route('playground.policies.preview.store', [$organization, $resource]) }}" class="rounded-md border border-teal-700 px-4 py-2.5 text-sm font-semibold text-teal-900 hover:bg-teal-50">Preview changes</button>
+                <button type="submit" class="rounded-md bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-900">Add policy</button>
+            </div>
         </form>
     </section>
 
@@ -48,13 +51,17 @@
                             @method('PUT')
                             <input type="hidden" name="idempotency_key" value="{{ \Illuminate\Support\Str::uuid() }}">
                             @include('playground-policy-fields')
-                            <button class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Save changes</button>
+                            <div class="flex flex-wrap gap-3">
+                                <button type="submit" formaction="{{ route('playground.policies.preview.update', [$organization, $resource, $policy]) }}" class="rounded-md border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Preview changes</button>
+                                <button type="submit" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Save changes</button>
+                            </div>
                         </form>
-                        <form method="POST" action="{{ route('playground.policies.destroy', [$organization, $resource, $policy]) }}" class="mt-4 border-t border-stone-200 pt-4">
+                        <form method="POST" action="{{ route('playground.policies.destroy', [$organization, $resource, $policy]) }}" class="mt-4 flex flex-wrap gap-3 border-t border-stone-200 pt-4">
                             @csrf
                             @method('DELETE')
                             <input type="hidden" name="idempotency_key" value="{{ \Illuminate\Support\Str::uuid() }}">
-                            <button class="rounded-md border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50">Delete policy</button>
+                            <button type="submit" formaction="{{ route('playground.policies.preview.destroy', [$organization, $resource, $policy]) }}" class="rounded-md border border-stone-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-stone-50">Preview removal</button>
+                            <button type="submit" class="rounded-md border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50">Delete policy</button>
                         </form>
                     </details>
                 </li>

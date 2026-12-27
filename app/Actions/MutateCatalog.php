@@ -8,7 +8,6 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Policy;
 use App\Models\Resource;
-use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
 
 class MutateCatalog
@@ -64,15 +63,7 @@ class MutateCatalog
             return $policy;
         }
 
-        $policy->fill([
-            'action' => $data['action'],
-            'role' => $data['role'],
-            'effect' => $data['effect'],
-            'environment' => $data['environment'] ?? null,
-            'starts_at' => isset($data['starts_at']) ? CarbonImmutable::parse($data['starts_at']) : null,
-            'ends_at' => isset($data['ends_at']) ? CarbonImmutable::parse($data['ends_at']) : null,
-            'owner_only' => $data['owner_only'] ?? false,
-        ]);
+        $policy->fillDefinition($data);
         $policy->organization()->associate($organization);
         $policy->resource()->associate($resource);
         $policy->save();
