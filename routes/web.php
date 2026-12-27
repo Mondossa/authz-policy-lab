@@ -7,6 +7,7 @@ use App\Http\Controllers\PlaygroundController;
 use App\Http\Controllers\PlaygroundMembershipController;
 use App\Http\Controllers\PlaygroundPolicyController;
 use App\Http\Controllers\PlaygroundSessionController;
+use App\Http\Controllers\PolicyHistoryController;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Support\Facades\Route;
 
@@ -40,6 +41,9 @@ Route::middleware('auth:web')->group(function (): void {
             Route::get('/resources/{resource}', [PlaygroundController::class, 'resource'])->name('resource');
             Route::post('/resources/{resource}/evaluate', [PlaygroundController::class, 'evaluate'])->name('evaluate');
             Route::get('/resources/{resource}/policies', [PlaygroundPolicyController::class, 'index'])->name('policies.index');
+            Route::get('/resources/{resource}/policies/history', [PolicyHistoryController::class, 'index'])->name('policies.history');
+            Route::get('/resources/{resource}/policies/history/{version}', [PolicyHistoryController::class, 'preview'])->whereNumber('version')->name('policies.history.preview');
+            Route::post('/resources/{resource}/policies/history/{version}/restore', [PolicyHistoryController::class, 'restore'])->whereNumber('version')->name('policies.restore');
             Route::post('/resources/{resource}/policies/preview', [PlaygroundPolicyController::class, 'preview'])->name('policies.preview.store');
             Route::put('/resources/{resource}/policies/{policy}/preview', [PlaygroundPolicyController::class, 'preview'])->name('policies.preview.update');
             Route::delete('/resources/{resource}/policies/{policy}/preview', [PlaygroundPolicyController::class, 'preview'])->name('policies.preview.destroy');

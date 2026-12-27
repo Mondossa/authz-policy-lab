@@ -11,6 +11,9 @@
         <a href="{{ route('playground.resource', [$organization, $resource]) }}" class="underline underline-offset-4">{{ $resource->name }}</a>
     </nav>
     <h1 class="text-4xl font-semibold tracking-tight">Manage policies</h1>
+    @can('restorePolicy', $organization)
+        <a class="mt-3 inline-block font-medium text-teal-900 underline underline-offset-4" href="{{ route('playground.policies.history', [$organization, $resource]) }}">Version history</a>
+    @endcan
     <p class="mt-2 text-slate-600">{{ $resource->name }} · {{ $organization->name }}</p>
 
     @if (session('policy-status'))

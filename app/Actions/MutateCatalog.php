@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Policy;
+use App\Models\PolicyVersion;
 use App\Models\Resource;
 use Illuminate\Validation\ValidationException;
 
@@ -57,7 +58,12 @@ class MutateCatalog
     /** @param array<string, mixed> $data */
     private function mutatePolicy(Organization $organization, Resource $resource, Policy $policy, string $operation, array $data): Policy
     {
+        if ($policy->exists && ! $resource->versions()->where('policy_id', $policy->id)->exists()) {
+            PolicyVersion::record($policy, 'baseline');
+        }
+
         if ($operation === 'policies.destroy') {
+            PolicyVersion::record($policy, 'deleted');
             $policy->delete();
 
             return $policy;
@@ -67,8 +73,35 @@ class MutateCatalog
         $policy->organization()->associate($organization);
         $policy->resource()->associate($resource);
         $policy->save();
+        PolicyVersion::record($policy, $operation === 'policies.store' ? 'created' : 'updated');
 
         return $policy;
+    }
+
+    /** @return array{status: int, body: null, subject_id: int, policy_change: array<string, mixed>} */
+    public function restore(Organization $organization, Resource $resource, PolicyVersion $version, int $expectedVersion): array
+    {
+        $resource = $organization->resources()->findOrFail($resource->id);
+        $source = $resource->versions()->where('change', '!=', 'deleted')->findOrFail($version->id);
+        $latest = $resource->versions()->where('policy_id', $source->policy_id)->latest('id')->firstOrFail();
+        abort_unless($latest->id === $expectedVersion, 409, 'Policy changed. Preview the version again.');
+
+        $policy = $resource->policies()->find($source->policy_id);
+        if ($policy === null) {
+            abort_unless($latest->change === 'deleted', 409);
+            $policy = new Policy;
+            $policy->id = $source->policy_id;
+            $policy->organization()->associate($organization);
+            $policy->resource()->associate($resource);
+        }
+        $policy->fillDefinition($source->definition);
+        $policy->save();
+        $restored = PolicyVersion::record($policy, 'restored', $source->id);
+
+        return [
+            'status' => 204, 'body' => null, 'subject_id' => $policy->id,
+            'policy_change' => $policy->auditDetails() + ['restored_from' => $source->id, 'version_id' => $restored->id],
+        ];
     }
 
     private function routeId(string $value): int

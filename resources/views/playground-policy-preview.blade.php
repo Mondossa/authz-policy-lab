@@ -8,7 +8,7 @@
     <p class="mt-2 text-slate-600">{{ $resource->name }} · {{ $organization->name }}</p>
 
     <section aria-labelledby="pending-change" class="mt-7 rounded-2xl border border-teal-200 bg-teal-50 p-5 sm:p-6">
-        <h2 id="pending-change" class="text-lg font-semibold">{{ $proposal === null ? 'Remove policy' : ($policy === null ? 'Add policy' : 'Update policy') }}</h2>
+        <h2 id="pending-change" class="text-lg font-semibold">{{ isset($version) ? 'Restore version #'.$version->id : ($proposal === null ? 'Remove policy' : ($policy === null ? 'Add policy' : 'Update policy')) }}</h2>
         @php($definition = $proposal ?? $policy)
         <p class="mt-2 text-sm">
             {{ ucfirst($definition->effect->value) }} <code>{{ $definition->action }}</code> for {{ str($definition->role->value)->headline() }}
@@ -53,11 +53,11 @@
                                     <span class="block text-xs font-normal text-slate-600">Resource owner</span>
                                 @endif
                             </th>
-                            @foreach (['current', 'proposed'] as $version)
-                                @php($decision = $row[$version])
+                            @foreach (['current', 'proposed'] as $side)
+                                @php($decision = $row[$side])
                                 <td class="px-4 py-3 align-top">
                                     <span @class(['font-semibold', 'text-teal-800' => $decision['allowed'], 'text-rose-800' => ! $decision['allowed']])>{{ $decision['allowed'] ? 'Allowed' : 'Denied' }}</span>
-                                    @if ($version === 'proposed' && $changed)
+                                    @if ($side === 'proposed' && $changed)
                                         <span class="ml-1 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-950">{{ $decision['allowed'] ? 'Access granted' : 'Access removed' }}</span>
                                     @endif
                                     <p class="mt-1 text-slate-700">{{ $decision['reason'] }}</p>
@@ -74,7 +74,7 @@
         @csrf
         @if ($proposal === null)
             @method('DELETE')
-        @elseif ($policy !== null)
+        @elseif ($policy !== null && ! isset($version))
             @method('PUT')
         @endif
         <input type="hidden" name="idempotency_key" value="{{ \Illuminate\Support\Str::uuid() }}">
@@ -83,7 +83,7 @@
                 <input type="hidden" name="{{ $name }}" value="{{ is_bool($value) ? (int) $value : $value }}">
             @endif
         @endforeach
-        <button type="submit" class="rounded-md bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-900">{{ $proposal === null ? 'Publish removal' : 'Publish policy' }}</button>
+        <button type="submit" class="rounded-md bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-900">{{ isset($version) ? 'Restore as new version' : ($proposal === null ? 'Publish removal' : 'Publish policy') }}</button>
         <a href="{{ route('playground.policies.index', [$organization, $resource]) }}" class="text-sm font-medium text-slate-700 underline underline-offset-4">Cancel</a>
     </form>
 @endsection
