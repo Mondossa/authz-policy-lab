@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\OrganizationRole;
 use App\Enums\PolicyEffect;
+use App\Models\AccessRequest;
 use App\Models\Membership;
 use App\Models\Policy;
 use App\Models\Resource;
@@ -74,6 +76,23 @@ class EvaluatePolicyAction
             $effects[$resourceId][$action] = $policy->effect;
         }
 
+        if ($membership->role === OrganizationRole::Member) {
+            $grants = AccessRequest::query()
+                ->where('membership_id', $membership->id)
+                ->where('user_id', $subjectId)
+                ->whereIn('resource_id', $resources->keys()->all())
+                ->whereIn('action', $actions)
+                ->where('decision', 'approved')
+                ->whereNull('cancelled_at')
+                ->where('decided_at', '<=', $time)
+                ->where('expires_at', '>', $time)
+                ->get(['resource_id', 'action']);
+
+            foreach ($grants as $grant) {
+                $effects[$grant->resource_id][$grant->action] ??= PolicyEffect::Allow;
+            }
+        }
+
         $decisions = [];
         foreach ($resources->keys() as $resourceId) {
             foreach ($actions as $action) {
@@ -120,6 +139,16 @@ class EvaluatePolicyAction
         return $winner->effect === PolicyEffect::Allow
             ? ['allowed' => true, 'reason' => $label.' grants this access.']
             : ['allowed' => false, 'reason' => $label.' explicitly denies access and takes precedence over any grant.'];
+    }
+
+    public function explicitlyDenied(Membership $member, Resource $resource, string $action): bool
+    {
+        $denials = $resource->policies()->where('action', $action)
+            ->where('role', $member->role->value)->where('effect', PolicyEffect::Deny->value)->get();
+
+        return $denials->contains(static fn (Policy $policy): bool => $policy->matchesAttributes(
+            app()->environment(), now(), $resource->owner_id === $member->user_id,
+        ));
     }
 
     private function takesPrecedence(PolicyEffect $candidate, ?PolicyEffect $current): bool

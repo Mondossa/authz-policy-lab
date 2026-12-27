@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\OrganizationRole;
+use App\Models\AccessRequest;
 use App\Models\Invitation;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -46,6 +47,13 @@ class MutateMembership
         ) {
             throw ValidationException::withMessages([
                 'owner' => 'This organization needs at least one owner. Assign another owner before changing or revoking this membership.',
+            ]);
+        }
+
+        if ($newRole !== $membership->role) {
+            AccessRequest::outstanding()->where('membership_id', $membership->id)->update([
+                'cancelled_at' => now(),
+                'cancellation_reason' => $newRole === null ? 'Membership revoked' : 'Role changed',
             ]);
         }
 

@@ -30,6 +30,38 @@
                     </li>
                 @endforeach
             </ul>
+            @can('requestAccess', $organization)
+                <a href="{{ route('playground.access.index', $organization) }}" class="mt-4 inline-block text-sm font-semibold text-teal-900 underline underline-offset-4">My access requests and expiry dates</a>
+                @if (in_array(false, $access, true))
+                    <details class="mt-4 rounded-xl border border-stone-200 bg-white p-5" @if ($errors->any()) open @endif>
+                        <summary class="cursor-pointer font-semibold text-teal-900">Request temporary access</summary>
+                        <p class="mt-2 text-sm text-slate-600">An owner reviews your request. Access starts on approval and lasts up to seven days. Explicit deny policies still apply.</p>
+                        @if ($errors->any())
+                            <p role="alert" class="mt-3 text-rose-900">{{ $errors->first() }}</p>
+                        @endif
+                        <form method="POST" action="{{ route('playground.access.store', [$organization, $resource]) }}" class="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+                            @csrf
+                            <input type="hidden" name="idempotency_key" value="{{ Str::uuid() }}">
+                            <label class="grid gap-2 font-medium">Permission
+                                <select name="action" class="rounded-md border border-slate-300 bg-white px-3 py-2">
+                                    @foreach ($access as $permission => $granted)
+                                        @unless ($granted)
+                                            <option value="{{ $permission }}" @selected(old('action') === $permission)>{{ ucfirst($permission) }}</option>
+                                        @endunless
+                                    @endforeach
+                                </select>
+                            </label>
+                            <label class="grid gap-2 font-medium">Duration in hours (1–168)
+                                <input type="number" min="1" max="168" required name="hours" value="{{ is_numeric(old('hours')) ? old('hours') : 24 }}" class="rounded-md border border-slate-300 px-3 py-2">
+                            </label>
+                            <label class="grid gap-2 font-medium sm:col-span-2">Why do you need access?
+                                <textarea name="justification" required maxlength="1000" rows="3" placeholder="Describe the task without sharing credentials or sensitive data." class="rounded-md border border-slate-300 px-3 py-2">{{ is_string(old('justification')) ? old('justification') : '' }}</textarea>
+                            </label>
+                            <button class="justify-self-start rounded-md bg-teal-800 px-4 py-2.5 font-semibold text-white hover:bg-teal-900">Submit request</button>
+                        </form>
+                    </details>
+                @endif
+            @endcan
         </section>
         <section class="mt-8 grid gap-5 md:grid-cols-2">
             <form method="POST" action="{{ route('playground.evaluate', [$organization, $resource]) }}" class="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
@@ -54,6 +86,9 @@
         @endif
         @isset($organization)
             <div class="mt-5 flex flex-wrap gap-3">
+                @can('viewAccessRequests', $organization)
+                    <a href="{{ route('playground.access.index', $organization) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Access requests</a>
+                @endcan
                 @can('manageMemberships', $organization)
                     <a href="{{ route('playground.memberships.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Manage members</a>
                 @endcan

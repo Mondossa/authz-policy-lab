@@ -3,6 +3,7 @@
 @section('title', 'Policy impact preview')
 
 @section('content')
+    <p class="mb-4 text-sm text-slate-600">This preview compares role policies. Individual temporary grants are excluded. Explicit denials override them.</p>
     <a href="{{ route('playground.policies.index', [$organization, $resource]) }}" class="text-sm font-medium text-teal-900 underline underline-offset-4">Back to policy editor</a>
     <h1 class="mt-5 text-4xl font-semibold tracking-tight">Policy impact preview</h1>
     <p class="mt-2 text-slate-600">{{ $resource->name }} · {{ $organization->name }}</p>

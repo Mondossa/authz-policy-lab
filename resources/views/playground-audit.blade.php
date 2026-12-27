@@ -13,6 +13,9 @@
         <div>
             <h1 class="text-4xl font-semibold tracking-tight">Audit dashboard</h1>
             <p class="mt-2 text-slate-600">{{ $organization->name }}</p>
+            @can('viewAccessRequests', $organization)
+                <a class="mt-3 inline-block font-semibold text-teal-900 underline underline-offset-4" href="{{ route('playground.access.index', $organization) }}">Access request history</a>
+            @endcan
         </div>
         <form method="POST" action="{{ route('playground.audit-exports.store', $organization) }}">
             @csrf
