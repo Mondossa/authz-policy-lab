@@ -29,7 +29,7 @@ beforeEach(function (): void {
     });
     $this->address = [$this->organization, $this->resource];
     $this->grant = ['action' => 'write', 'role' => 'member', 'effect' => 'allow'];
-    $this->actingAs($this->actor, 'web');
+    $this->actingAsVerified($this->actor);
 });
 
 test('an owner previews a write grant without publishing it', function (): void {

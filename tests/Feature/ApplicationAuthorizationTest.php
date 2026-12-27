@@ -20,7 +20,7 @@ uses(getenv('AUTHZ_POSTGRES_TEST') === '1' ? DatabaseTransactions::class : Refre
 
 beforeEach(function (): void {
     $this->organization = Organization::factory()->create();
-    $this->owner = User::factory()->create();
+    $this->owner = User::factory()->withTwoFactor()->create();
     $this->member = User::factory()->create();
     $this->viewer = User::factory()->create();
     $this->context = app(OrganizationContext::class);

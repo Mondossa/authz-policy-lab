@@ -11,6 +11,7 @@
         <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-5">
             <a href="{{ route('playground.index') }}" class="font-semibold tracking-tight">Policy playground</a>
             @auth('web')
+                <a href="{{ route('two-factor.settings') }}" class="ml-auto mr-4 text-sm font-semibold hover:underline">Security</a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button class="rounded-md border border-slate-600 px-3 py-2 text-sm hover:bg-slate-800">Sign out</button>

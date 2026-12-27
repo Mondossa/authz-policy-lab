@@ -33,7 +33,7 @@ beforeEach(function (): void {
 });
 
 it('delivers one signed invitation and registers only the invited identity and role', function (): void {
-    $this->actingAs($this->owner, 'web')->post($this->send, $this->fields)->assertRedirect();
+    $this->actingAsVerified($this->owner)->post($this->send, $this->fields)->assertRedirect();
     $this->post($this->send, $this->fields)->assertRedirect();
     $this->post($this->send, ['role' => 'org_owner'] + $this->fields)->assertUnprocessable();
     $this->post($this->send, ['idempotency_key' => (string) Str::uuid()] + $this->fields)->assertSessionHasErrors('email');
@@ -63,9 +63,9 @@ it('restricts invitation management to local owners and invalidates revoked link
     $foreign = $this->context->run($other->id, fn () => Invitation::factory()->for($other)->create());
     $revoke = route('playground.memberships.revokeInvitation', [$this->org, $invite]);
     $key = ['idempotency_key' => (string) Str::uuid()];
-    $this->actingAs($this->admin, 'web')->post($this->send, $this->fields)->assertForbidden();
+    $this->actingAsVerified($this->admin)->post($this->send, $this->fields)->assertForbidden();
     $this->delete($revoke, $key)->assertForbidden();
-    $this->actingAs($this->owner, 'web')->delete(route('playground.memberships.revokeInvitation', [$this->org, $foreign]), $key)->assertNotFound();
+    $this->actingAsVerified($this->owner)->delete(route('playground.memberships.revokeInvitation', [$this->org, $foreign]), $key)->assertNotFound();
     $this->delete($revoke, $key)->assertRedirect();
     $this->delete($revoke, $key)->assertRedirect();
     $this->assertDatabaseHas('invitations', ['id' => $foreign->id]);
@@ -83,7 +83,7 @@ it('requires the existing recipient to sign in and rejects another account', fun
     $url = $invite->acceptanceUrl();
     $this->get($url)->assertRedirect(route('login'));
     $this->post($url, $this->signup)->assertSessionHasErrors('email');
-    $this->actingAs($this->admin, 'web')->post($url, $this->signup)->assertForbidden();
+    $this->actingAsVerified($this->admin)->post($url, $this->signup)->assertForbidden();
     $this->actingAs($user, 'web')->get($url)->assertOk()->assertSee('Accept invitation');
     $this->post($url, ['idempotency_key' => (string) Str::uuid()])->assertRedirect();
     $this->assertDatabaseHas('memberships', ['organization_id' => $this->org->id, 'user_id' => $user->id, 'role' => 'member']);
@@ -96,13 +96,13 @@ it('expires links and prevents logging invitation credentials', function (): voi
     $this->travel(8)->days();
     $this->post($url, $this->signup)->assertForbidden();
     config(['mail.default' => 'log']);
-    $this->actingAs($this->owner, 'web')->post($this->send, $this->fields)->assertSessionHasErrors('email');
+    $this->actingAsVerified($this->owner)->post($this->send, $this->fields)->assertSessionHasErrors('email');
     $this->assertDatabaseCount('jobs', 0);
 });
 
 it('retires a pending invitation when the owner directly adds the user', function (): void {
     $user = User::factory()->create();
     $invite = $this->context->run($this->org->id, fn () => Invitation::factory()->for($this->org)->create(['email' => $user->email]));
-    $this->actingAs($this->owner, 'web')->post(route('playground.memberships.store', $this->org), ['email' => $user->email] + $this->fields)->assertRedirect();
+    $this->actingAsVerified($this->owner)->post(route('playground.memberships.store', $this->org), ['email' => $user->email] + $this->fields)->assertRedirect();
     $this->assertDatabaseMissing('invitations', ['id' => $invite->id]);
 });

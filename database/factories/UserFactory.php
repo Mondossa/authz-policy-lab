@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use PragmaRX\Google2FA\Google2FA;
 
 /**
  * @extends Factory<User>
@@ -31,6 +32,15 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    public function withTwoFactor(): static
+    {
+        return $this->state(fn (): array => [
+            'two_factor_secret' => app(Google2FA::class)->generateSecretKey(),
+            'two_factor_version' => (string) Str::uuid(),
+            'two_factor_recovery_hashes' => [],
+        ]);
     }
 
     /**
