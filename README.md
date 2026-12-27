@@ -7,6 +7,40 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Application authorization API
+
+A trusted backend can ask Policy Lab whether one of its authenticated users may perform an action on a resource. An operator can issue a dedicated token after applying the migrations. Replace `1` with the organization ID and `documents-backend` with the application name.
+
+```sh
+php artisan authz:application-token 1 documents-backend --no-interaction
+```
+
+The command prints the token once and reports its ID. Store the token in the backend's secret configuration. It expires after 30 days and can only check decisions in the selected organization. To revoke it, pass the token ID as `--revoke=TOKEN_ID` with the same organization ID and application name.
+
+The backend sends `POST /api/v1/organizations/{organization}/resources/{resource}/authorize` with its bearer token and a JSON body containing `subject_id` and `action`. Use the Policy Lab user ID mapped from the backend's authenticated identity. Resolve the resource from the backend's own records and select the action in server code.
+
+```php
+use Illuminate\Support\Facades\Http;
+
+$decision = Http::baseUrl(config('services.policy_lab.url'))
+    ->withToken(config('services.policy_lab.token'))
+    ->acceptJson()
+    ->connectTimeout(2)
+    ->timeout(3)
+    ->post("/api/v1/organizations/{$organizationId}/resources/{$resourceId}/authorize", [
+        'subject_id' => $signedInUser->policy_lab_user_id,
+        'action' => 'write',
+    ]);
+
+abort_unless($decision->ok() && $decision->json('data.allowed') === true, 403);
+
+$document->update(['body' => $validatedBody]);
+```
+
+In the consuming Laravel app, define those configuration values under `services.policy_lab` and inject the token from its secret store. The write requires a fresh `200` response with `data.allowed` set to the boolean `true`. A denial, credential error, or timeout leaves the document untouched. The application token grants access to the decision endpoint only.
+
+Run the end-to-end example with `php artisan test --compact tests/Feature/ApplicationAuthorizationTest.php --no-interaction`. It submits an audited write grant as the owner, checks access with the application token, and verifies that the consuming backend writes for the member while rejecting the viewer.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

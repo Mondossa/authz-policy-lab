@@ -16,6 +16,12 @@ class Organization extends Model
     /** @use HasFactory<OrganizationFactory> */
     use HasFactory;
 
+    /** @return HasMany<ApplicationClient, $this> */
+    public function applicationClients(): HasMany
+    {
+        return $this->hasMany(ApplicationClient::class);
+    }
+
     /** @return HasMany<resource, $this> */
     public function resources(): HasMany
     {

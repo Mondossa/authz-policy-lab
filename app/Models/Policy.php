@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\OrganizationRole;
 use App\Enums\PolicyEffect;
 use App\Models\Concerns\BelongsToOrganization;
+use Carbon\CarbonImmutable;
 use Database\Factories\PolicyFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -30,10 +31,32 @@ class Policy extends Model
 
     public function matchesAttributes(?string $environment, DateTimeInterface $time, bool $ownsResource): bool
     {
-        return ($this->environment === null || $this->environment === $environment)
-            && ($this->starts_at === null || $time >= $this->starts_at)
-            && ($this->ends_at === null || $time < $this->ends_at)
-            && (! $this->owner_only || $ownsResource);
+        return $this->attributeMismatch($environment, $time, $ownsResource) === null;
+    }
+
+    public function attributeMismatch(?string $environment, DateTimeInterface $time, bool $ownsResource): ?string
+    {
+        return match (true) {
+            $this->environment !== null && $this->environment !== $environment => 'the environment does not match',
+            $this->starts_at !== null && $time < $this->starts_at => 'its start time is in the future',
+            $this->ends_at !== null && $time >= $this->ends_at => 'its end time has passed',
+            $this->owner_only && ! $ownsResource => 'it requires resource ownership',
+            default => null,
+        };
+    }
+
+    /** @param array<string, mixed> $data */
+    public function fillDefinition(array $data): void
+    {
+        $this->fill([
+            'action' => $data['action'],
+            'role' => $data['role'],
+            'effect' => $data['effect'],
+            'environment' => $data['environment'] ?? null,
+            'starts_at' => isset($data['starts_at']) ? CarbonImmutable::parse($data['starts_at']) : null,
+            'ends_at' => isset($data['ends_at']) ? CarbonImmutable::parse($data['ends_at']) : null,
+            'owner_only' => $data['owner_only'] ?? false,
+        ]);
     }
 
     /** @return array{action: string, conditional: bool, effect: string, resource_id: int, role: string} */
