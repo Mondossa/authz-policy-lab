@@ -10,6 +10,7 @@ use App\Http\Controllers\PlaygroundMembershipController;
 use App\Http\Controllers\PlaygroundPolicyController;
 use App\Http\Controllers\PlaygroundSessionController;
 use App\Http\Controllers\PolicyHistoryController;
+use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Support\Facades\Route;
 
@@ -25,11 +26,21 @@ Route::middleware(['signed', 'throttle:20,1'])->prefix('invitations/{organizatio
     });
 
 Route::middleware('guest:web')->group(function (): void {
+    Route::get('/two-factor/challenge', [TwoFactorController::class, 'challenge'])->name('two-factor.challenge');
+    Route::post('/two-factor/challenge', [TwoFactorController::class, 'verify'])->middleware('throttle:two-factor')->name('two-factor.verify');
     Route::get('/login', [PlaygroundSessionController::class, 'create'])->name('login');
     Route::post('/login', [PlaygroundSessionController::class, 'store'])->middleware('throttle:6,1')->name('login.store');
 });
 
 Route::middleware('auth:web')->group(function (): void {
+    Route::get('/security/continue', [TwoFactorController::class, 'finish'])->name('two-factor.continue');
+    Route::get('/security', [TwoFactorController::class, 'settings'])->name('two-factor.settings');
+    Route::middleware('throttle:two-factor')->prefix('security')->name('two-factor.')->group(function (): void {
+        Route::post('/setup', [TwoFactorController::class, 'begin'])->name('begin');
+        Route::post('/confirm', [TwoFactorController::class, 'confirm'])->name('confirm');
+        Route::post('/recovery-codes', [TwoFactorController::class, 'regenerate'])->name('regenerate');
+        Route::delete('/authenticator', [TwoFactorController::class, 'disable'])->name('disable');
+    });
     Route::post('/logout', [PlaygroundSessionController::class, 'destroy'])->name('logout');
     Route::get('/playground', [PlaygroundController::class, 'index'])->name('playground.index');
 

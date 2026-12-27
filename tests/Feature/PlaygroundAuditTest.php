@@ -39,7 +39,7 @@ test('auditors can see an owner grant and download their organization audit snap
         return $resource;
     });
 
-    $this->actingAs($owner, 'web')->post(route('playground.policies.store', [$organization, $resource]), [
+    $this->actingAsVerified($owner)->post(route('playground.policies.store', [$organization, $resource]), [
         'action' => 'write',
         'role' => 'member',
         'effect' => 'allow',

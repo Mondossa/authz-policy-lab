@@ -59,7 +59,7 @@ it('grants one member one action starting at approval until the exact expiry in 
     $this->get($this->page)->assertSee('Write denied');
     (new SendAccessRequestUpdate($this->org->id, $id, true))->handle($this->context);
     $this->travel(3)->hours();
-    $this->actingAs($this->owner, 'web')->get($this->history)->assertOk()->assertSee('Approve for 2 hours');
+    $this->actingAsVerified($this->owner)->get($this->history)->assertOk()->assertSee('Approve for 2 hours');
     $this->post($this->approve, $this->review)->assertRedirect();
     $this->post($this->approve, $this->review)->assertRedirect();
     $this->post($this->reject, $this->review)->assertConflict();
@@ -91,14 +91,14 @@ it('grants one member one action starting at approval until the exact expiry in 
 it('limits submission and review by role and preserves a rejection without granting access', function (): void {
     ($this->submit)();
     foreach ([$this->admin, $this->owner, $this->viewer, $this->auditor] as $actor) {
-        $this->actingAs($actor, 'web')->post($this->store, $this->fields)->assertForbidden();
+        $this->actingAsVerified($actor)->post($this->store, $this->fields)->assertForbidden();
     }
     foreach ([$this->member, $this->admin, $this->viewer, $this->auditor] as $actor) {
-        $this->actingAs($actor, 'web')->post($this->approve, $this->review)->assertForbidden();
+        $this->actingAsVerified($actor)->post($this->approve, $this->review)->assertForbidden();
         $this->post($this->reject, $this->review)->assertForbidden();
     }
     $this->actingAs($this->viewer, 'web')->get($this->history)->assertForbidden();
-    $this->actingAs($this->owner, 'web')->post($this->reject, $this->review)->assertRedirect();
+    $this->actingAsVerified($this->owner)->post($this->reject, $this->review)->assertRedirect();
     $this->post($this->approve, $this->review)->assertConflict();
     $this->actingAs($this->member, 'web')->get($this->page)->assertSee('Write denied');
     $this->get($this->history)->assertSee('Rejected')->assertSee('Quarterly review');
@@ -111,7 +111,7 @@ it('rejects invalid requests and isolates foreign targets and histories', functi
     $foreign = $this->context->run($other->id, static fn () => AccessRequest::factory()->create(['justification' => 'Other tenant secret']));
     $this->actingAs($this->member, 'web')->post($this->store, ['action' => 'admin', 'hours' => 169, 'justification' => ''] + $this->fields)->assertSessionHasErrors(['hours', 'action', 'justification']);
     $this->post(route('playground.access.store', [$this->org, $foreign->resource_id]), $this->fields)->assertNotFound();
-    $this->actingAs($this->owner, 'web')->post(route('playground.access.approve', [$this->org, $foreign]), $this->review)->assertNotFound();
+    $this->actingAsVerified($this->owner)->post(route('playground.access.approve', [$this->org, $foreign]), $this->review)->assertNotFound();
     $this->actingAs($this->auditor, 'web')->get($this->history)->assertDontSee('Other tenant secret');
     $this->get(route('playground.access.index', $other))->assertNotFound();
 });
@@ -119,7 +119,7 @@ it('rejects invalid requests and isolates foreign targets and histories', functi
 it('preserves deny precedence both at approval and after an approval', function (): void {
     ($this->submit)();
     $deny = $this->context->run($this->org->id, fn () => Policy::factory()->for($this->org)->for($this->resource)->create(['effect' => PolicyEffect::Deny, 'action' => 'write']));
-    $this->actingAs($this->owner, 'web')->post($this->approve, $this->review)->assertSessionHasErrors('decision');
+    $this->actingAsVerified($this->owner)->post($this->approve, $this->review)->assertSessionHasErrors('decision');
     $this->context->run($this->org->id, fn () => $deny->update(['starts_at' => now()->addHour()]));
     $this->post($this->approve, $this->review)->assertRedirect();
     $this->actingAs($this->member, 'web')->get($this->page)->assertSee('Write allowed');
@@ -129,7 +129,7 @@ it('preserves deny precedence both at approval and after an approval', function 
 
 it('never revives a temporary grant after a role change', function (): void {
     ($this->submit)();
-    $this->actingAs($this->owner, 'web')->post($this->approve, $this->review)->assertRedirect();
+    $this->actingAsVerified($this->owner)->post($this->approve, $this->review)->assertRedirect();
     $id = DB::table('memberships')->where('user_id', $this->member->id)->value('id');
     foreach (['viewer', 'member'] as $role) {
         $this->put(route('playground.memberships.update', [$this->org, $id]), ['role' => $role, 'idempotency_key' => (string) Str::uuid()])->assertRedirect();
@@ -140,7 +140,7 @@ it('never revives a temporary grant after a role change', function (): void {
 
 it('keeps the request history when membership or resource removal closes a pending request', function (string $removal): void {
     ($this->submit)();
-    $this->actingAs($this->owner, 'web');
+    $this->actingAsVerified($this->owner);
     if ($removal === 'Membership revoked') {
         $id = DB::table('memberships')->where('user_id', $this->member->id)->value('id');
         $this->delete(route('playground.memberships.destroy', [$this->org, $id]), [
@@ -159,7 +159,7 @@ it('keeps the request history when membership or resource removal closes a pendi
 it('allows read requests without granting write or extending the grant to other resources', function (): void {
     $this->fields['action'] = 'read';
     ($this->submit)();
-    $this->actingAs($this->owner, 'web')->post($this->approve, $this->review)->assertRedirect();
+    $this->actingAsVerified($this->owner)->post($this->approve, $this->review)->assertRedirect();
     $this->actingAs($this->member, 'web')->get($this->page)->assertSee('Read allowed')->assertSee('Write denied');
     $other = $this->context->run($this->org->id, fn () => Resource::factory()->for($this->org)->create());
     $this->get(route('playground.resource', [$this->org, $other]))->assertSee('Read denied');

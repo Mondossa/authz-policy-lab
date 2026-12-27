@@ -35,7 +35,7 @@ test('an owner can add a member change the role and revoke web and API access', 
     $apiUrl = route('api.v1.organizations.show', $this->organization);
     $add = ['email' => $user->email, 'role' => 'member', 'idempotency_key' => (string) Str::uuid()];
 
-    $this->actingAs($this->owner, 'web')->get($organizationUrl)->assertSee('Manage members');
+    $this->actingAsVerified($this->owner)->get($organizationUrl)->assertSee('Manage members');
     $this->get($this->dashboard)->assertOk()->assertSee('Add a member');
     $this->post($this->store, $add)->assertRedirect($this->dashboard)->assertStatus(303);
     $this->post($this->store, $add)->assertRedirect($this->dashboard);
@@ -53,7 +53,7 @@ test('an owner can add a member change the role and revoke web and API access', 
 
     $remove = route('playground.memberships.destroy', [$this->organization, $membership]);
     $payload = ['confirm_revoke' => '1', 'idempotency_key' => (string) Str::uuid()];
-    $this->actingAs($this->owner, 'web')->delete($remove, $payload)->assertRedirect($this->dashboard);
+    $this->actingAsVerified($this->owner)->delete($remove, $payload)->assertRedirect($this->dashboard);
     $this->delete($remove, $payload)->assertRedirect($this->dashboard);
     $this->assertDatabaseMissing('memberships', ['id' => $membership->id]);
     $this->assertDatabaseCount('audit_logs', 3);
@@ -74,13 +74,13 @@ test('only owners manage memberships and the last owner and other organizations 
     $updateOwner = route('playground.memberships.update', $ownerAddress);
     $removeOwner = route('playground.memberships.destroy', $ownerAddress);
 
-    $this->actingAs($this->admin, 'web')->get(route('playground.organization', $this->organization))->assertDontSee('Manage members');
+    $this->actingAsVerified($this->admin)->get(route('playground.organization', $this->organization))->assertDontSee('Manage members');
     $this->get($this->dashboard)->assertForbidden();
     $this->post($this->store, $change + ['email' => $outsider->email])->assertForbidden();
     $this->put($updateOwner, $change)->assertForbidden();
     $this->delete($removeOwner, $revoke)->assertForbidden();
 
-    $this->actingAs($this->owner, 'web')->from($this->dashboard)->put($updateOwner, $change)
+    $this->actingAsVerified($this->owner)->from($this->dashboard)->put($updateOwner, $change)
         ->assertRedirect($this->dashboard)->assertSessionHasErrors('owner');
     $this->from($this->dashboard)->delete($removeOwner, $revoke)
         ->assertRedirect($this->dashboard)->assertSessionHasErrors('owner');

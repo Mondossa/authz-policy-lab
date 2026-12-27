@@ -27,7 +27,7 @@ beforeEach(function (): void {
         return Resource::factory()->for($this->org)->create();
     });
     $this->address = [$this->org, $this->resource];
-    $this->actingAs($this->admin, 'web')->post(route('playground.policies.store', $this->address), [
+    $this->actingAsVerified($this->admin)->post(route('playground.policies.store', $this->address), [
         'action' => 'write', 'role' => 'member', 'effect' => 'allow', 'environment' => 'testing',
         'idempotency_key' => (string) Str::uuid(),
     ])->assertRedirect();
@@ -36,7 +36,7 @@ beforeEach(function (): void {
     $this->target = [...$this->address, $this->first->id];
     $this->preview = route('playground.policies.history.preview', $this->target);
     $this->restore = route('playground.policies.restore', $this->target);
-    $this->actingAs($this->owner, 'web');
+    $this->actingAsVerified($this->owner);
 });
 
 test('owners preview and restore a prior grant once while retaining every version', function (): void {
@@ -72,10 +72,10 @@ test('deletion invalidates stale previews and a fresh preview can recover the po
 
 test('admins and unrelated resources cannot restore history', function (): void {
     $input = ['expected_version' => $this->first->id, 'idempotency_key' => (string) Str::uuid()];
-    $this->actingAs($this->admin, 'web')->get($this->preview)->assertForbidden();
+    $this->actingAsVerified($this->admin)->get($this->preview)->assertForbidden();
     $this->post($this->restore, $input)->assertForbidden();
     $other = app(OrganizationContext::class)->run($this->org->id, fn (): Resource => Resource::factory()->for($this->org)->create());
-    $this->actingAs($this->owner, 'web')->post(route('playground.policies.restore', [$this->org, $other, $this->first->id]), $input)->assertNotFound();
+    $this->actingAsVerified($this->owner)->post(route('playground.policies.restore', [$this->org, $other, $this->first->id]), $input)->assertNotFound();
     $this->get(route('playground.policies.history', [Organization::factory()->create(), $this->resource]))->assertNotFound();
     expect($this->versions->count())->toBe(1);
 });

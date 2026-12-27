@@ -58,7 +58,7 @@ test('an owner can grant and revoke member write access without granting it to v
     $this->get($editor)->assertForbidden();
     $this->post($store, $grant)->assertForbidden();
 
-    $this->actingAs($owner, 'web')->get($dashboard)->assertSee('Manage policies');
+    $this->actingAsVerified($owner)->get($dashboard)->assertSee('Manage policies');
     $this->get($editor)->assertOk()->assertSee('Add a policy');
     $this->post($store, $grant)->assertRedirect($editor)->assertStatus(303);
     $this->post($store, $grant)->assertRedirect($editor)->assertStatus(303);
@@ -69,7 +69,7 @@ test('an owner can grant and revoke member write access without granting it to v
     $this->actingAs($viewer, 'web')->get($dashboard)->assertOk()->assertSee('Read allowed')->assertSee('Write denied');
 
     $policy = $context->run($organization->id, fn () => $resource->policies()->where('action', 'write')->sole());
-    $this->actingAs($owner, 'web')->put(route('playground.policies.update', [$organization, $resource, $policy]), [
+    $this->actingAsVerified($owner)->put(route('playground.policies.update', [$organization, $resource, $policy]), [
         ...$grant,
         'effect' => 'deny',
         'idempotency_key' => (string) Str::uuid(),
@@ -78,7 +78,7 @@ test('an owner can grant and revoke member write access without granting it to v
 
     $delete = route('playground.policies.destroy', [$organization, $resource, $policy]);
     $key = ['idempotency_key' => (string) Str::uuid()];
-    $this->actingAs($owner, 'web')->delete($delete, $key)->assertRedirect($editor);
+    $this->actingAsVerified($owner)->delete($delete, $key)->assertRedirect($editor);
     $this->delete($delete, $key)->assertRedirect($editor);
     $this->assertDatabaseMissing('policies', ['id' => $policy->id]);
     $this->assertDatabaseCount('audit_logs', 3);
@@ -160,7 +160,7 @@ test('members can evaluate their own access with the demo policies', function ()
     $foreignResource = $context->run($foreign->id, fn (): Resource => Resource::factory()->for($foreign)->create());
     $resources = $context->run($organization->id, fn () => $organization->resources()->get()->keyBy('name'));
 
-    $this->actingAs($user, 'web')->get(route('playground.index'))
+    $this->actingAsVerified($user)->get(route('playground.index'))
         ->assertOk()->assertSee('Playground demo')->assertDontSee('Other organization');
     $this->get(route('playground.organization', $organization))->assertOk()->assertSee('Project brief');
     $this->get(route('playground.resource', [$organization, $resources['Project brief']]))->assertOk();

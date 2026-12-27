@@ -19,7 +19,7 @@ test('concurrent mutations serialize replays and append the correct number of au
     $organization = Organization::factory()->create();
     $context = app(OrganizationContext::class);
     $createToken = static function () use ($organization, $context): string {
-        $actor = User::factory()->create();
+        $actor = User::factory()->withTwoFactor()->create();
         $context->run($organization->id, fn (): Membership => Membership::factory()->for($organization)
             ->for($actor)->create(['role' => OrganizationRole::OrgOwner]));
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\RequireTwoFactor;
 use App\Http\Middleware\ResolveApplicationOrganization;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Foundation\Application;
@@ -16,10 +17,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(append: [RequireTwoFactor::class]);
         $middleware->prependToPriorityList(SubstituteBindings::class, ResolveOrganization::class);
+        $middleware->prependToPriorityList(ResolveOrganization::class, RequireTwoFactor::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, ResolveApplicationOrganization::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['code', 'current_password', 'password', 'password_confirmation']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

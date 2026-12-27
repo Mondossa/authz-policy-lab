@@ -37,7 +37,7 @@ test('admins can manage resources and their policies within their own organizati
     $this->actingAs($member, 'web')->get($dashboard)->assertForbidden();
     $this->post($store, $create)->assertForbidden();
 
-    $this->actingAs($admin, 'web')->get(route('playground.organization', $organization))->assertSee('Manage resources');
+    $this->actingAsVerified($admin)->get(route('playground.organization', $organization))->assertSee('Manage resources');
     $this->get($dashboard)->assertOk()->assertSee('Create resource')->assertDontSee('Foreign checklist')->assertDontSee('Outside teammate');
     $this->get(route('playground.resources.edit', [$organization, $foreign]))->assertNotFound();
     $this->put(route('playground.resources.update', [$organization, $foreign]), $create)->assertNotFound();

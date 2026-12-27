@@ -25,6 +25,10 @@ class ResolveOrganization
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
+        if ($request->routeIs('api.*') && ! $user->twoFactorEnabled() && $user->requiresTwoFactor()) {
+            abort(403, 'Complete two-factor setup in the dashboard before using personal API tokens.');
+        }
+
         $routeOrganization = $request->route('organization');
         $organizationId = is_string($routeOrganization)
             ? filter_var($routeOrganization, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
