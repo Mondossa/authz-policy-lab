@@ -1,0 +1,94 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP tests, formatting, and advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, pdo_sqlite, pdo_pgsql
+          coverage: none
+          tools: composer:v2
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - name: Check PHP dependencies
+        run: composer audit --locked --no-interaction
+      - name: Check PHP formatting
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          vendor/bin/pint --diff="$BASE_SHA" --format agent
+          git diff --exit-code
+      - name: Set a temporary application key
+        run: |
+          key="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+          echo "::add-mask::$key"
+          echo "APP_KEY=$key" >> "$GITHUB_ENV"
+      - name: Run the SQLite suite
+        run: composer verify
+      - name: Start isolated PostgreSQL
+        run: |
+          docker run --detach --rm --name authz-test-postgres --network host \
+            --env POSTGRES_DB=authz_stage6_ci --env POSTGRES_HOST_AUTH_METHOD=trust \
+            postgres:18 -c listen_addresses=127.0.0.1 -p 55432
+          for attempt in {1..30}; do
+            if docker exec authz-test-postgres pg_isready -h 127.0.0.1 -p 55432 -U postgres -d authz_stage6_ci; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs authz-test-postgres
+          exit 1
+      - name: Run the PostgreSQL suite
+        env:
+          APP_ENV: testing
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '55432'
+          DB_DATABASE: authz_stage6_ci
+          DB_USERNAME: postgres
+          DB_PASSWORD: ''
+          DB_URL: ''
+        run: |
+          php artisan migrate --database=pgsql --no-interaction
+          vendor/bin/pest --configuration phpunit.pgsql.xml
+      - name: Stop isolated PostgreSQL
+        if: always()
+        run: docker stop authz-test-postgres || true
+
+  frontend:
+    name: Frontend build and advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Check frontend dependencies
+        run: npm audit
+      - name: Build frontend assets
+        run: npm run build

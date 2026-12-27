@@ -18,7 +18,7 @@ Form Requests validate input, actions coordinate writes and evaluate policy rule
 
 ### Idempotency and transaction boundaries
 
-Mutation keys are stored as digests scoped to the organization, actor, and operation. A fingerprint covers the canonical JSON payload and route target. The mutation action locks the organization row, checks current membership and authorization, and then checks for a replay. A matching request receives the original status and body for 24 hours. A different payload or target returns `422`. Expired keys return `409` until hourly pruning removes them.
+Mutation keys are stored as digests scoped to the organization, actor, and operation. A fingerprint covers the canonical JSON payload and route target. The mutation action locks the organization row and the actor's membership, checks current authorization, and then checks for a replay. A matching request receives the original status and body for 24 hours. A different payload or target returns `422`. Expired keys return `409` until hourly pruning removes them.
 
 The domain write, replay response, audit append, and database queue inserts share one transaction on the same database connection. A rollback discards all four. Queue workers can see the inserted jobs after commit. PostgreSQL sessions use UTC so policy windows and expiry timestamps agree with the application's clock.
 
@@ -30,6 +30,6 @@ The audit queue verifies committed entries and generates private NDJSON exports 
 
 ## Consequences
 
-Writes within an organization serialize on its organization row. This keeps duplicate submissions and chain appends consistent while allowing separate organizations to progress independently. Replay storage retains response bodies temporarily. Audit exports record actor roles and identifiers for the affected subjects while omitting request bodies and credentials.
+On PostgreSQL, resource creation takes a shared organization lock so different actors can create resources concurrently. The actor's membership lock serializes that actor's submissions, and a transaction-scoped advisory lock keyed by organization serializes the audit append and verification-job insert. Other mutations and key pruning take the exclusive organization lock, including membership changes and audit export snapshots. Separate organizations progress independently. Replay storage retains response bodies temporarily. Audit exports record actor roles and identifiers for the affected subjects while omitting request bodies and credentials.
 
 The in-memory SQLite suite provides fast feedback. The isolated PostgreSQL suite exercises row-lock contention across independent processes, authorization boundaries, transactional rollback, queue retry, and database audit protections.
