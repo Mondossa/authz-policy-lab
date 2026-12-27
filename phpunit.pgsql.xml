@@ -9,6 +9,7 @@
             <file>tests/Feature/ApplicationAuthorizationTest.php</file>
             <file>tests/Feature/PolicyHistoryTest.php</file>
             <file>tests/Feature/InvitationTest.php</file>
+            <file>tests/Feature/AccessRequestTest.php</file>
             <file>tests/Feature/OrganizationTenancyTest.php</file>
             <file>tests/Feature/PolicyEvaluationTest.php</file>
             <file>tests/Feature/IdempotentAuditTest.php</file>

@@ -26,6 +26,25 @@ class OrganizationPolicy
         return Response::denyAsNotFound();
     }
 
+    public function requestAccess(User $user, Organization $organization): Response
+    {
+        return $this->authorizeRoles($user, $organization, [OrganizationRole::Member->value]);
+    }
+
+    public function reviewAccess(User $user, Organization $organization): Response
+    {
+        return $this->authorizeRoles($user, $organization, [OrganizationRole::OrgOwner->value]);
+    }
+
+    public function viewAccessRequests(User $user, Organization $organization): Response
+    {
+        return $this->authorizeRoles($user, $organization, [
+            OrganizationRole::Member->value,
+            OrganizationRole::OrgOwner->value,
+            OrganizationRole::Auditor->value,
+        ]);
+    }
+
     public function manageCatalog(User $user, Organization $organization): Response
     {
         return $this->authorizeRoles($user, $organization, [

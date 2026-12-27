@@ -11,6 +11,10 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
 {
     public function ability(): string
     {
+        if (str_starts_with($this->operation(), 'access.')) {
+            return $this->operation() === 'access.store' ? 'requestAccess' : 'reviewAccess';
+        }
+
         if ($this->operation() === 'policies.restore') {
             return 'restorePolicy';
         }
@@ -35,6 +39,12 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
     public function rules(): array
     {
         $rules = match ($this->operation()) {
+            'access.store' => [
+                'action' => ['required', 'string', Rule::in(['read', 'write'])],
+                'hours' => ['required', 'integer', 'between:1,168'],
+                'justification' => ['required', 'string', 'max:1000'],
+            ],
+            'access.approve', 'access.reject' => ['review_note' => ['nullable', 'string', 'max:1000']],
             'policies.restore' => ['expected_version' => ['required', 'integer', 'min:1']],
             'memberships.revokeInvitation' => [],
             'memberships.invite', 'memberships.store' => [

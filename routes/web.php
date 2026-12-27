@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuditExportController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\PlaygroundAccessRequestController;
 use App\Http\Controllers\PlaygroundAuditController;
 use App\Http\Controllers\PlaygroundCatalogController;
 use App\Http\Controllers\PlaygroundController;
@@ -39,6 +40,10 @@ Route::middleware('auth:web')->group(function (): void {
         ->name('playground.')
         ->group(function (): void {
             Route::get('/', [PlaygroundController::class, 'organization'])->name('organization');
+            Route::get('/access-requests', [PlaygroundAccessRequestController::class, 'index'])->name('access.index');
+            Route::post('/resources/{resourceId}/access-requests', [PlaygroundAccessRequestController::class, 'mutate'])->name('access.store');
+            Route::post('/access-requests/{requestId}/approve', [PlaygroundAccessRequestController::class, 'mutate'])->whereNumber('requestId')->name('access.approve');
+            Route::post('/access-requests/{requestId}/reject', [PlaygroundAccessRequestController::class, 'mutate'])->whereNumber('requestId')->name('access.reject');
             Route::get('/manage/members', [PlaygroundMembershipController::class, 'index'])->name('memberships.index');
             Route::post('/manage/invitations', [PlaygroundMembershipController::class, 'mutate'])->middleware('throttle:20,1')->name('memberships.invite');
             Route::delete('/manage/invitations/{invitationId}', [PlaygroundMembershipController::class, 'mutate'])->whereNumber('invitationId')->name('memberships.revokeInvitation');

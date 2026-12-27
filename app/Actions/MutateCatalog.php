@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Models\AccessRequest;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Policy;
@@ -34,6 +35,9 @@ class MutateCatalog
         }
 
         if ($operation === 'resources.destroy') {
+            AccessRequest::outstanding()->where('resource_id', $resource->id)->update([
+                'cancelled_at' => now(), 'cancellation_reason' => 'Resource deleted',
+            ]);
             $resource->delete();
 
             return $resource;
