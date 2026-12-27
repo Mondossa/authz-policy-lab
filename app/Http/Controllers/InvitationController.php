@@ -35,6 +35,6 @@ class InvitationController extends Controller
             $request->session()->regenerate();
         }
 
-        return to_route('playground.index', status: 303)->with('membership-status','Invitation accepted.');
+        return to_route('playground.index', status: 303)->with('membership-status', 'Invitation accepted.');
     }
 }

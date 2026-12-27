@@ -103,6 +103,6 @@ it('expires links and prevents logging invitation credentials', function (): voi
 it('retires a pending invitation when the owner directly adds the user', function (): void {
     $user = User::factory()->create();
     $invite = $this->context->run($this->org->id, fn () => Invitation::factory()->for($this->org)->create(['email' => $user->email]));
-    $this->actingAs($this->owner, 'web')->post(route('playground.memberships.store',$this->org),['email' => $user->email] + $this->fields)->assertRedirect();
-    $this->assertDatabaseMissing('invitations',['id' => $invite->id]);
+    $this->actingAs($this->owner, 'web')->post(route('playground.memberships.store', $this->org), ['email' => $user->email] + $this->fields)->assertRedirect();
+    $this->assertDatabaseMissing('invitations', ['id' => $invite->id]);
 });
