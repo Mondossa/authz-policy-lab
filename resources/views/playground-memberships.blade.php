@@ -25,7 +25,7 @@
     <div class="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_2fr]">
         <section aria-labelledby="add-member" class="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <h2 id="add-member" class="text-xl font-semibold">Add a member</h2>
-            <p class="mt-2 text-sm text-slate-600">Give an existing account access to this organization.</p>
+            <p class="mt-2 text-sm text-slate-600">Invite someone by email with a seven-day link, or add an existing account immediately.</p>
             <form method="POST" action="{{ route('playground.memberships.store', $organization) }}" class="mt-5 space-y-4">
                 @csrf
                 <input type="hidden" name="idempotency_key" value="{{ \Illuminate\Support\Str::uuid() }}">
@@ -41,8 +41,25 @@
                         @endforeach
                     </select>
                 </label>
-                <button class="rounded-md bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-900">Add member</button>
+                <button formaction="{{ route('playground.memberships.invite', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-900">Invite by email</button>
+                <button class="rounded-md border border-slate-300 px-4 py-2.5 text-sm font-semibold hover:bg-stone-50">Add member</button>
             </form>
+            <h3 class="mt-8 border-t border-stone-200 pt-5 font-semibold">Pending invitations ({{ $invitations->total() }})</h3>
+            @forelse ($invitations as $invite)
+                <div class="mt-4 rounded-lg bg-stone-50 p-4 text-sm">
+                    <p class="break-all font-medium">{{ $invite->email }}</p>
+                    <p class="mt-1 text-slate-600">{{ str($invite->role->value)->headline() }} &middot; Expires {{ $invite->expires_at->diffForHumans() }}</p>
+                    <form method="POST" action="{{ route('playground.memberships.revokeInvitation', [$organization, $invite]) }}" class="mt-3">
+                        @csrf
+                        @method('DELETE')
+                        <input type="hidden" name="idempotency_key" value="{{ Str::uuid() }}">
+                        <button class="font-semibold text-rose-900 hover:underline">Revoke invitation</button>
+                    </form>
+                </div>
+            @empty
+                <p class="mt-2 text-sm text-slate-600">No invitations awaiting a response.</p>
+            @endforelse
+            {{ $invitations->links() }}
         </section>
 
         <section aria-labelledby="organization-members">

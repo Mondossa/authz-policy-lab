@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuditExportController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\PlaygroundAuditController;
 use App\Http\Controllers\PlaygroundCatalogController;
 use App\Http\Controllers\PlaygroundController;
@@ -14,6 +15,13 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::middleware(['signed', 'throttle:20,1'])->prefix('invitations/{organizationId}/{invitationId}')
+    ->where(['organizationId' => '[1-9][0-9]*', 'invitationId' => '[1-9][0-9]*'])
+    ->group(function (): void {
+        Route::get('/', [InvitationController::class, 'show'])->name('invitations.show');
+        Route::post('/', [InvitationController::class, 'accept'])->name('invitations.accept');
+    });
 
 Route::middleware('guest:web')->group(function (): void {
     Route::get('/login', [PlaygroundSessionController::class, 'create'])->name('login');
@@ -32,6 +40,8 @@ Route::middleware('auth:web')->group(function (): void {
         ->group(function (): void {
             Route::get('/', [PlaygroundController::class, 'organization'])->name('organization');
             Route::get('/manage/members', [PlaygroundMembershipController::class, 'index'])->name('memberships.index');
+            Route::post('/manage/invitations', [PlaygroundMembershipController::class, 'mutate'])->middleware('throttle:20,1')->name('memberships.invite');
+            Route::delete('/manage/invitations/{invitationId}', [PlaygroundMembershipController::class, 'mutate'])->whereNumber('invitationId')->name('memberships.revokeInvitation');
             Route::post('/manage/members', [PlaygroundMembershipController::class, 'mutate'])->name('memberships.store');
             Route::put('/manage/members/{membershipId}', [PlaygroundMembershipController::class, 'mutate'])->name('memberships.update');
             Route::delete('/manage/members/{membershipId}', [PlaygroundMembershipController::class, 'mutate'])->name('memberships.destroy');
