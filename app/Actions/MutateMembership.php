@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\OrganizationRole;
+use App\Models\Invitation;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -29,6 +30,7 @@ class MutateMembership
             $membership->organization()->associate($organization);
             $membership->user()->associate($user);
             $membership->save();
+            Invitation::query()->where('email', strtolower($fields['email']))->delete();
 
             return $membership;
         }

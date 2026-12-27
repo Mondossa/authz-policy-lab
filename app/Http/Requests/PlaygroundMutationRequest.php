@@ -36,7 +36,8 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
     {
         $rules = match ($this->operation()) {
             'policies.restore' => ['expected_version' => ['required', 'integer', 'min:1']],
-            'memberships.store' => [
+            'memberships.revokeInvitation' => [],
+            'memberships.invite', 'memberships.store' => [
                 'email' => ['required', 'string', 'email', 'max:255'],
                 'role' => ['required', Rule::enum(OrganizationRole::class)],
             ],
