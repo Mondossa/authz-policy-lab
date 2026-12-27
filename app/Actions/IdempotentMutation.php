@@ -34,7 +34,14 @@ class IdempotentMutation
         abort_unless($this->context->id() === $organizationId, 404);
 
         $stored = DB::transaction(function () use ($organization, $organizationId, $user, $ability, $operation, $key, $fingerprint, $mutate): IdempotencyKey {
-            Organization::query()->lockForUpdate()->findOrFail($organizationId);
+            $concurrentCreates = $operation === 'resources.store' && DB::getDriverName() === 'pgsql';
+            $organizations = Organization::query();
+            if ($concurrentCreates) {
+                $organizations->sharedLock();
+            } else {
+                $organizations->lockForUpdate();
+            }
+            $organizations->findOrFail($organizationId);
             $membership = Membership::query()->whereBelongsTo($user)->lockForUpdate()->firstOrFail();
             Gate::forUser($user)->authorize($ability, $organization);
             $keyHash = hash('sha256', $key);
@@ -65,6 +72,10 @@ class IdempotentMutation
                 'expires_at' => now()->addDay(),
             ])->save();
 
+            if ($concurrentCreates) {
+                // Shared organization locks allow independent creates. Serialize their audit appends at commit.
+                DB::statement('select pg_advisory_xact_lock(cast(? as bigint))', [$organizationId]);
+            }
             $this->audit->append($organizationId, $membership->role, $operation, $result['subject_id'], $result['policy_change'] ?? null);
 
             return $stored;
