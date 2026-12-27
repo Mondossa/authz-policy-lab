@@ -34,6 +34,12 @@ class Resource extends Model
         return $this->hasMany(Policy::class);
     }
 
+    /** @return HasMany<PolicyVersion, $this> */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(PolicyVersion::class);
+    }
+
     public function resolveRouteBindingQuery(mixed $query, mixed $value, mixed $field = null): Builder|Relation
     {
         if (($field === null || $field === $this->getKeyName())

@@ -39,6 +39,7 @@
                             'store' => 'Policy added',
                             'update' => 'Policy updated',
                             'destroy' => 'Policy deleted',
+                            'restore' => 'Policy restored from version #'.$details['restored_from'],
                         };
                     @endphp
                     <li class="p-4 sm:p-5">

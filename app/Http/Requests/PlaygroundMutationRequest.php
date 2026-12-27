@@ -11,6 +11,10 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
 {
     public function ability(): string
     {
+        if ($this->operation() === 'policies.restore') {
+            return 'restorePolicy';
+        }
+
         return str_starts_with($this->operation(), 'memberships.')
             ? 'manageMemberships'
             : parent::ability();
@@ -31,6 +35,7 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
     public function rules(): array
     {
         $rules = match ($this->operation()) {
+            'policies.restore' => ['expected_version' => ['required', 'integer', 'min:1']],
             'memberships.store' => [
                 'email' => ['required', 'string', 'email', 'max:255'],
                 'role' => ['required', Rule::enum(OrganizationRole::class)],

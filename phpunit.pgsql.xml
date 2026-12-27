@@ -7,6 +7,7 @@
     <testsuites>
         <testsuite name="PostgreSQL security and failure coverage">
             <file>tests/Feature/ApplicationAuthorizationTest.php</file>
+            <file>tests/Feature/PolicyHistoryTest.php</file>
             <file>tests/Feature/OrganizationTenancyTest.php</file>
             <file>tests/Feature/PolicyEvaluationTest.php</file>
             <file>tests/Feature/IdempotentAuditTest.php</file>

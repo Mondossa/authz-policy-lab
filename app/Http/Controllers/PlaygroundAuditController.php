@@ -24,6 +24,7 @@ class PlaygroundAuditController extends Controller
 
         $events = AuditLog::query()
             ->whereIn('action', [
+                'playground.policies.restore',
                 'policies.store', 'policies.update', 'policies.destroy',
                 'playground.policies.store', 'playground.policies.update', 'playground.policies.destroy',
             ])
