@@ -11,7 +11,9 @@ use App\Models\Membership;
 use App\Models\Policy;
 use App\Models\Resource;
 use App\Models\User;
+use App\Tenancy\OrganizationContext;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Collection;
 
 class EvaluatePolicyAction
 {
@@ -53,54 +55,99 @@ class EvaluatePolicyAction
             return [];
         }
 
-        $resources = Resource::query()->whereKey($resourceIds)->get(['id', 'owner_id'])->keyBy('id');
-        $environment = app()->environment();
-        $time = now();
-        $effects = [];
-
-        $policies = Policy::query()
-            ->whereIntegerInRaw('resource_id', $resources->keys()->all())
-            ->whereIn('action', $actions)
-            ->where('role', $membership->role->value)
-            ->cursor();
-
-        foreach ($policies as $policy) {
-            $resourceId = $policy->resource_id;
-            $action = $policy->action;
-            $ownsResource = $resources[$resourceId]->owner_id === $subjectId;
-            if (! $this->takesPrecedence($policy->effect, $effects[$resourceId][$action] ?? null)
-                || ! $policy->matchesAttributes($environment, $time, $ownsResource)) {
-                continue;
-            }
-
-            $effects[$resourceId][$action] = $policy->effect;
-        }
-
-        if ($membership->role === OrganizationRole::Member) {
-            $grants = AccessRequest::query()
-                ->where('membership_id', $membership->id)
-                ->where('user_id', $subjectId)
-                ->whereIn('resource_id', $resources->keys()->all())
-                ->whereIn('action', $actions)
-                ->where('decision', 'approved')
-                ->whereNull('cancelled_at')
-                ->where('decided_at', '<=', $time)
-                ->where('expires_at', '>', $time)
-                ->get(['resource_id', 'action']);
-
-            foreach ($grants as $grant) {
-                $effects[$grant->resource_id][$grant->action] ??= PolicyEffect::Allow;
-            }
-        }
-
+        $resources = Resource::query()->whereKey($resourceIds)->get(['id', 'organization_id', 'owner_id']);
+        $rows = $this->forMemberships(new Collection([$membership]), $resources, $actions, now(), false);
         $decisions = [];
-        foreach ($resources->keys() as $resourceId) {
-            foreach ($actions as $action) {
-                $decisions[$resourceId][$action] = ($effects[$resourceId][$action] ?? null) === PolicyEffect::Allow;
+        foreach ($rows[$membership->id] ?? [] as $resourceId => $cells) {
+            foreach ($cells as $action => $cell) {
+                $decisions[$resourceId][$action] = $cell['allowed'];
             }
         }
 
         return $decisions;
+    }
+
+    /**
+     * @param  Collection<int, Membership>  $members
+     * @param  Collection<int, resource>  $resources
+     * @param  list<string>  $actions
+     * @return array<int, array<int, array<string, array{allowed:bool, effect:?PolicyEffect, temporary:bool, expires_at:?DateTimeInterface, rules:list<array{policy:Policy, mismatch:?string}>}>>>
+     */
+    public function forMemberships(Collection $members, Collection $resources, array $actions, DateTimeInterface $time, bool $details = true): array
+    {
+        if ($members->isEmpty() || $resources->isEmpty() || $actions === []) {
+            return [];
+        }
+
+        $organizationId = app(OrganizationContext::class)->id();
+        abort_unless($organizationId !== null
+            && $members->every(fn (Membership $member): bool => $member->organization_id === $organizationId)
+            && $resources->every(fn (Resource $resource): bool => $resource->organization_id === $organizationId), 404);
+
+        $environment = app()->environment();
+        $resourceIds = $resources->modelKeys();
+        $roles = $members->map(fn (Membership $member): string => $member->role->value)->unique()->all();
+        $policies = Policy::query()->whereIntegerInRaw('resource_id', $resourceIds)
+            ->whereIn('action', $actions)->whereIn('role', $roles)->orderBy('id')->cursor();
+
+        // Each role has at most two policy outcomes per resource: owner and non-owner.
+        $outcomes = [];
+        foreach ($policies as $policy) {
+            foreach ([0, 1] as $owns) {
+                $outcome = &$outcomes[$policy->resource_id][$policy->role->value][$policy->action][$owns];
+                $mismatch = $policy->attributeMismatch($environment, $time, (bool) $owns);
+                if ($mismatch === null && $this->takesPrecedence($policy->effect, $outcome['effect'] ?? null)) {
+                    $outcome['effect'] = $policy->effect;
+                }
+                if ($details) {
+                    $outcome['rules'][] = ['policy' => $policy, 'mismatch' => $mismatch];
+                }
+                unset($outcome);
+            }
+        }
+
+        $eligible = $members->filter(fn (Membership $member): bool => $member->role === OrganizationRole::Member);
+        $expiries = [];
+        if ($eligible->isNotEmpty()) {
+            $grants = AccessRequest::query()
+                ->whereIntegerInRaw('membership_id', $eligible->modelKeys())
+                ->whereIntegerInRaw('resource_id', $resourceIds)
+                ->whereIn('action', $actions)
+                ->where('decision', 'approved')
+                ->whereNull('cancelled_at')
+                ->where('decided_at', '<=', $time)
+                ->when(! $details, fn ($query) => $query->where('expires_at', '>', $time))
+                ->select(['membership_id', 'user_id', 'resource_id', 'action'])
+                ->selectRaw('max(expires_at) as expires_at')
+                ->groupBy('membership_id', 'user_id', 'resource_id', 'action')
+                ->get();
+
+            foreach ($grants as $grant) {
+                $expiries[$grant->membership_id][$grant->user_id][$grant->resource_id][$grant->action] = $grant->expires_at;
+            }
+        }
+
+        $rows = [];
+        foreach ($members as $member) {
+            foreach ($resources as $resource) {
+                $owns = (int) ($resource->owner_id === $member->user_id);
+                foreach ($actions as $action) {
+                    $role = $outcomes[$resource->id][$member->role->value][$action][$owns] ?? [];
+                    $effect = $role['effect'] ?? null;
+                    $expiry = $expiries[$member->id][$member->user_id][$resource->id][$action] ?? null;
+                    $temporary = $expiry !== null && $time < $expiry;
+                    $rows[$member->id][$resource->id][$action] = [
+                        'allowed' => $effect === PolicyEffect::Allow || ($effect === null && $temporary),
+                        'effect' => $effect,
+                        'temporary' => $temporary,
+                        'expires_at' => $expiry,
+                        'rules' => $role['rules'] ?? [],
+                    ];
+                }
+            }
+        }
+
+        return $rows;
     }
 
     /**

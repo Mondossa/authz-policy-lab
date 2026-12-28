@@ -12,6 +12,7 @@
             <file>tests/Feature/AccessRequestTest.php</file>
             <file>tests/Feature/TwoFactorTest.php</file>
             <file>tests/Feature/NotificationTest.php</file>
+            <file>tests/Feature/PermissionMatrixTest.php</file>
             <file>tests/Feature/OrganizationTenancyTest.php</file>
             <file>tests/Feature/PolicyEvaluationTest.php</file>
             <file>tests/Feature/IdempotentAuditTest.php</file>

@@ -18,6 +18,7 @@
                 <p class="mt-3 text-slate-600">Your organization role is {{ str($role->value)->headline() }}.</p>
             </div>
             @can('manageCatalog', $organization)
+                <a href="{{ route('playground.permissions.index', [$organization, 'resource_id' => $resource->id]) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Permission matrix</a>
                 <a href="{{ route('playground.policies.index', [$organization, $resource]) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Manage policies</a>
             @endcan
         </div>
@@ -93,6 +94,7 @@
                     <a href="{{ route('playground.memberships.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Manage members</a>
                 @endcan
                 @can('manageCatalog', $organization)
+                    <a href="{{ route('playground.permissions.index', $organization) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Permission matrix</a>
                     <a href="{{ route('playground.resources.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Manage resources</a>
                 @endcan
                 @can('exportAudit', $organization)

@@ -87,6 +87,7 @@
                             <a href="{{ route('playground.resource', [$organization, $item]) }}" class="font-medium text-slate-900 underline-offset-4 hover:underline">{{ $item->name }}</a>
                             <div class="flex flex-wrap gap-4 text-sm font-semibold text-teal-900">
                                 <a href="{{ route('playground.resources.edit', [$organization, $item]) }}" aria-label="Edit {{ $item->name }}" class="underline underline-offset-4">Edit</a>
+                                <a href="{{ route('playground.permissions.index', [$organization, 'resource_id' => $item->id]) }}" aria-label="View permissions for {{ $item->name }}" class="underline underline-offset-4">View permissions</a>
                                 <a href="{{ route('playground.policies.index', [$organization, $item]) }}" aria-label="Manage policies for {{ $item->name }}" class="underline underline-offset-4">Manage policies</a>
                             </div>
                         </li>
