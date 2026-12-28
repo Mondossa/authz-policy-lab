@@ -29,10 +29,10 @@ class PlaygroundController extends Controller
 
         $actor = $request->user();
         $resources = $organization->resources()->orderBy('name')->orderBy('id')->paginate(15);
-        $role = Membership::query()->whereBelongsTo($actor)->firstOrFail()->role;
+        $membership = Membership::query()->whereBelongsTo($actor)->firstOrFail();
 
-        if ($role === OrganizationRole::Viewer) {
-            $decisions = $evaluate->forResources($actor, $resources->getCollection()->modelKeys(), ['read', 'write']);
+        if ($membership->role === OrganizationRole::Viewer) {
+            $decisions = $evaluate->forLoadedResources($membership, $resources->getCollection(), ['read', 'write']);
 
             return view('playground-viewer', compact('organization', 'resources', 'decisions'));
         }

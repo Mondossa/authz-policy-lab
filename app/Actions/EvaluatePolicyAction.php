@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Tenancy\OrganizationContext;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 class EvaluatePolicyAction
 {
@@ -56,6 +57,17 @@ class EvaluatePolicyAction
         }
 
         $resources = Resource::query()->whereKey($resourceIds)->get(['id', 'organization_id', 'owner_id']);
+
+        return $this->forLoadedResources($membership, $resources, $actions);
+    }
+
+    /**
+     * @param  Collection<int, resource>  $resources
+     * @param  list<string>  $actions
+     * @return array<int, array<string, bool>>
+     */
+    public function forLoadedResources(Membership $membership, Collection $resources, array $actions): array
+    {
         $rows = $this->forMemberships(new Collection([$membership]), $resources, $actions, now(), false);
         $decisions = [];
         foreach ($rows[$membership->id] ?? [] as $resourceId => $cells) {
@@ -71,7 +83,7 @@ class EvaluatePolicyAction
      * @param  Collection<int, Membership>  $members
      * @param  Collection<int, resource>  $resources
      * @param  list<string>  $actions
-     * @return array<int, array<int, array<string, array{allowed:bool, effect:?PolicyEffect, temporary:bool, expires_at:?DateTimeInterface, rules:list<array{policy:Policy, mismatch:?string}>}>>>
+     * @return array<int, array<int, array<string, array{allowed:bool, duty_conflicts:list<int>, effect:?PolicyEffect, temporary:bool, grant_id:?int, expires_at:?DateTimeInterface, rules:list<array{policy:Policy, mismatch:?string}>}>>>
      */
     public function forMemberships(Collection $members, Collection $resources, array $actions, DateTimeInterface $time, bool $details = true): array
     {
@@ -86,20 +98,44 @@ class EvaluatePolicyAction
 
         $environment = app()->environment();
         $resourceIds = $resources->modelKeys();
+        $requested = $actions;
+        $duties = DB::table('duty_rules')->where('organization_id', $organizationId)->whereIntegerInRaw('resource_id', $resourceIds)
+            ->where(function ($query) use ($requested): void {
+                $query->whereIn('first_action', $requested)->orWhereIn('second_action', $requested);
+            })->get();
+        foreach ($duties as $rule) {
+            $actions[] = $rule->first_action;
+            $actions[] = $rule->second_action;
+        }
+        $actions = array_values(array_unique($actions));
         $roles = $members->map(fn (Membership $member): string => $member->role->value)->unique()->all();
         $policies = Policy::query()->whereIntegerInRaw('resource_id', $resourceIds)
-            ->whereIn('action', $actions)->whereIn('role', $roles)->orderBy('id')->cursor();
+            ->whereIn('action', $actions)->whereIn('role', $roles)->orderBy('id');
+        $excluded = [];
+        $exceptions = DB::table('review_exclusions')->where('organization_id', $organizationId)
+            ->whereIntegerInRaw('membership_id', $members->modelKeys())->whereIn('action', $actions);
+        if (! $details && $members->count() === 1) {
+            $policies->where(function ($query) use ($exceptions): void {
+                $query->where('effect', PolicyEffect::Deny->value)->orWhereNotExists(
+                    $exceptions->whereColumn('policy_id', 'policies.id')->whereColumn('role', 'policies.role')->whereColumn('action', 'policies.action')
+                );
+            });
+        } else {
+            foreach ($exceptions->get() as $exception) {
+                $excluded[$exception->membership_id][$exception->role][$exception->action][$exception->policy_id] = true;
+            }
+        }
 
         // Each role has at most two policy outcomes per resource: owner and non-owner.
         $outcomes = [];
-        foreach ($policies as $policy) {
+        foreach ($policies->cursor() as $policy) {
             foreach ([0, 1] as $owns) {
                 $outcome = &$outcomes[$policy->resource_id][$policy->role->value][$policy->action][$owns];
                 $mismatch = $policy->attributeMismatch($environment, $time, (bool) $owns);
                 if ($mismatch === null && $this->takesPrecedence($policy->effect, $outcome['effect'] ?? null)) {
                     $outcome['effect'] = $policy->effect;
                 }
-                if ($details) {
+                if ($details || $excluded !== []) {
                     $outcome['rules'][] = ['policy' => $policy, 'mismatch' => $mismatch];
                 }
                 unset($outcome);
@@ -118,12 +154,12 @@ class EvaluatePolicyAction
                 ->where('decided_at', '<=', $time)
                 ->when(! $details, fn ($query) => $query->where('expires_at', '>', $time))
                 ->select(['membership_id', 'user_id', 'resource_id', 'action'])
-                ->selectRaw('max(expires_at) as expires_at')
+                ->selectRaw('max(expires_at) as expires_at, max(id) as grant_id')
                 ->groupBy('membership_id', 'user_id', 'resource_id', 'action')
                 ->get();
 
             foreach ($grants as $grant) {
-                $expiries[$grant->membership_id][$grant->user_id][$grant->resource_id][$grant->action] = $grant->expires_at;
+                $expiries[$grant->membership_id][$grant->user_id][$grant->resource_id][$grant->action] = $grant;
             }
         }
 
@@ -134,15 +170,54 @@ class EvaluatePolicyAction
                 foreach ($actions as $action) {
                     $role = $outcomes[$resource->id][$member->role->value][$action][$owns] ?? [];
                     $effect = $role['effect'] ?? null;
-                    $expiry = $expiries[$member->id][$member->user_id][$resource->id][$action] ?? null;
+                    $exceptionsForAction = $excluded[$member->id][$member->role->value][$action] ?? [];
+                    if ($exceptionsForAction && $effect === PolicyEffect::Allow) {
+                        $effect = null;
+                        foreach ($role['rules'] as $index => $rule) {
+                            if ($rule['mismatch'] !== null) {
+                                continue;
+                            }
+                            if (isset($exceptionsForAction[$rule['policy']->id])) {
+                                $role['rules'][$index]['mismatch'] = 'this grant was revoked in an access review';
+                            } else {
+                                $effect = PolicyEffect::Allow;
+                            }
+                        }
+                    }
+                    $grant = $expiries[$member->id][$member->user_id][$resource->id][$action] ?? null;
+                    $expiry = $grant?->expires_at;
                     $temporary = $expiry !== null && $time < $expiry;
                     $rows[$member->id][$resource->id][$action] = [
+                        'duty_conflicts' => [],
                         'allowed' => $effect === PolicyEffect::Allow || ($effect === null && $temporary),
                         'effect' => $effect,
                         'temporary' => $temporary,
+                        'grant_id' => $grant?->grant_id,
                         'expires_at' => $expiry,
                         'rules' => $role['rules'] ?? [],
                     ];
+                }
+            }
+        }
+
+        if ($duties->isNotEmpty()) {
+            foreach ($members as $member) {
+                foreach ($duties as $rule) {
+                    $cells = $rows[$member->id][$rule->resource_id];
+                    if ($cells[$rule->first_action]['allowed'] && $cells[$rule->second_action]['allowed']) {
+                        foreach ([$rule->first_action, $rule->second_action] as $action) {
+                            $rows[$member->id][$rule->resource_id][$action]['duty_conflicts'][] = $rule->id;
+                        }
+                    }
+                }
+                foreach ($resources as $resource) {
+                    foreach ($actions as $action) {
+                        if (! in_array($action, $requested, true)) {
+                            unset($rows[$member->id][$resource->id][$action]);
+                        } elseif ($rows[$member->id][$resource->id][$action]['duty_conflicts']) {
+                            $rows[$member->id][$resource->id][$action]['allowed'] = false;
+                        }
+                    }
                 }
             }
         }

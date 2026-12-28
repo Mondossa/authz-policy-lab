@@ -93,9 +93,15 @@
                 @can('manageMemberships', $organization)
                     <a href="{{ route('playground.memberships.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Manage members</a>
                 @endcan
+                @can('viewCertifications', $organization)
+                    <a href="{{ route('playground.reviews.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Access reviews</a>
+                @endcan
                 @can('manageCatalog', $organization)
                     <a href="{{ route('playground.permissions.index', $organization) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Permission matrix</a>
                     <a href="{{ route('playground.resources.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Manage resources</a>
+                @endcan
+                @can('viewDuties', $organization)
+                    <a href="{{ route('playground.duties.index', $organization) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Separation of duties</a>
                 @endcan
                 @can('exportAudit', $organization)
                     <a href="{{ route('playground.audit.index', $organization) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Audit dashboard</a>

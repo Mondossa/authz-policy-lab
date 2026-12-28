@@ -11,6 +11,9 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
 {
     public function ability(): string
     {
+        if (str_starts_with($this->operation(), 'reviews.') || str_starts_with($this->operation(), 'duties.')) {
+            return 'reviewAccess';
+        }
         if (str_starts_with($this->operation(), 'access.')) {
             return $this->operation() === 'access.store' ? 'requestAccess' : 'reviewAccess';
         }
@@ -39,6 +42,20 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
     public function rules(): array
     {
         $rules = match ($this->operation()) {
+            'duties.preview','duties.store' => [
+                'resource_id' => ['required', 'integer', 'min:1'],
+                'first_action' => ['required', 'string', 'max:100', 'different:second_action', 'regex:/\A[a-z][a-z0-9._:-]*\z/'],
+                'second_action' => ['required', 'string', 'max:100', 'regex:/\A[a-z][a-z0-9._:-]*\z/'],
+                'reason' => ['required', 'string', 'max:500'],
+                'preview' => ['nullable', 'string', 'size:64', Rule::requiredIf($this->operation() === 'duties.store')],
+            ],
+            'duties.destroy' => ['confirm_remove' => ['accepted']],
+            'reviews.store' => ['name' => ['required', 'string', 'max:120'], 'due_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:today']],
+            'reviews.decide' => [
+                'decision' => ['required', Rule::in(['retain', 'flag', 'revoke', 'superseded'])],
+                'justification' => ['required', 'string', 'max:1000'],
+                'preview' => ['required_if:decision,revoke', 'nullable', 'string', 'size:64'],
+            ],
             'access.store' => [
                 'action' => ['required', 'string', Rule::in(['read', 'write'])],
                 'hours' => ['required', 'integer', 'between:1,168'],
@@ -57,7 +74,20 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
             default => parent::rules(),
         };
 
+        if ($this->operation() === 'duties.preview') {
+            return $rules;
+        }
+
         return $rules + ['idempotency_key' => ['required', 'uuid']];
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        if (str_starts_with($this->operation(), 'duties.')) {
+            return route('playground.duties.index', $this->route('organization'));
+        }
+
+        return parent::getRedirectUrl();
     }
 
     public function idempotencyKey(): string

@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AccessReviewController;
 use App\Http\Controllers\AuditExportController;
+use App\Http\Controllers\DutyRuleController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PermissionMatrixController;
@@ -57,6 +59,20 @@ Route::middleware('auth:web')->group(function (): void {
         ->name('playground.')
         ->group(function (): void {
             Route::get('/', [PlaygroundController::class, 'organization'])->name('organization');
+            Route::controller(DutyRuleController::class)->prefix('duties')->name('duties.')->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::post('/preview', 'preview')->name('preview');
+                Route::post('/', 'mutate')->name('store');
+                Route::delete('/{rule}', 'mutate')->whereNumber('rule')->name('destroy');
+            });
+            Route::controller(AccessReviewController::class)->prefix('reviews')->name('reviews.')->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'mutate')->name('store');
+                Route::get('/{campaign}', 'show')->whereNumber('campaign')->name('show');
+                Route::get('/{campaign}/report', 'report')->whereNumber('campaign')->name('report');
+                Route::get('/{campaign}/items/{item}', 'preview')->whereNumber(['campaign', 'item'])->name('preview');
+                Route::post('/{campaign}/items/{item}', 'mutate')->whereNumber(['campaign', 'item'])->name('decide');
+            });
             Route::get('/permissions', PermissionMatrixController::class)->name('permissions.index');
             Route::get('/access-requests', [PlaygroundAccessRequestController::class, 'index'])->name('access.index');
             Route::post('/resources/{resourceId}/access-requests', [PlaygroundAccessRequestController::class, 'mutate'])->name('access.store');
