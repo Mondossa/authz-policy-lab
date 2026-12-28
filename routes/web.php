@@ -14,6 +14,7 @@ use App\Http\Controllers\PlaygroundMembershipController;
 use App\Http\Controllers\PlaygroundPolicyController;
 use App\Http\Controllers\PlaygroundSessionController;
 use App\Http\Controllers\PolicyHistoryController;
+use App\Http\Controllers\SecurityDashboardController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ResolveOrganization;
@@ -86,6 +87,7 @@ Route::middleware('auth:web')->group(function (): void {
                 Route::get('/{campaign}/items/{item}', 'preview')->whereNumber(['campaign', 'item'])->name('preview');
                 Route::post('/{campaign}/items/{item}', 'mutate')->whereNumber(['campaign', 'item'])->name('decide');
             });
+            Route::get('/security', SecurityDashboardController::class)->middleware('throttle:20,1')->name('security');
             Route::get('/permissions', PermissionMatrixController::class)->name('permissions.index');
             Route::get('/access-requests', [PlaygroundAccessRequestController::class, 'index'])->name('access.index');
             Route::post('/resources/{resourceId}/access-requests', [PlaygroundAccessRequestController::class, 'mutate'])->name('access.store');

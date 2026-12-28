@@ -87,6 +87,9 @@
         @endif
         @isset($organization)
             <div class="mt-5 flex flex-wrap gap-3">
+                @can('viewSecurity', $organization)
+                    <a href="{{ route('playground.security', $organization) }}" class="rounded-md bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Security and risk</a>
+                @endcan
                 @can('viewAccessRequests', $organization)
                     <a href="{{ route('playground.access.index', $organization) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Access requests</a>
                 @endcan
