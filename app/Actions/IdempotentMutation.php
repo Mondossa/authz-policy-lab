@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class IdempotentMutation
 {
-    public function __construct(private readonly OrganizationContext $context, private readonly AuditTrail $audit) {}
+    public function __construct(private readonly OrganizationContext $context, private readonly AuditTrail $audit, private readonly NotificationInbox $inbox) {}
 
     /**
      * @param  Closure(): array{status: int, body: ?array<string, mixed>, subject_id: int, policy_change?: array{action: string, conditional: bool, effect: string, resource_id: int, role: string}|null}  $mutate
@@ -77,6 +77,8 @@ class IdempotentMutation
                 DB::statement('select pg_advisory_xact_lock(cast(? as bigint))', [$organizationId]);
             }
             $this->audit->append($organizationId, $membership->role, $operation, $result['subject_id'], $result['policy_change'] ?? null);
+
+            $this->inbox->record($operation, $result['subject_id'], $result['policy_change'] ?? null);
 
             return $stored;
         }, attempts: 3);
