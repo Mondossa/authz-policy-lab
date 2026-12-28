@@ -42,6 +42,10 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
     public function rules(): array
     {
         $rules = match ($this->operation()) {
+            'teams.store' => ['name' => ['required', 'string', 'max:100']],
+            'teams.join' => ['membership_id' => ['required', 'integer', 'min:1']],
+            'teams.grant' => ['resource_id' => ['required', 'integer', 'min:1'], 'action' => ['required', 'string', 'max:100', 'regex:/\A[a-z][a-z0-9._:-]*\z/']],
+            'teams.destroy','teams.leave','teams.revoke' => ['confirm_remove' => ['accepted']],
             'duties.preview','duties.store' => [
                 'resource_id' => ['required', 'integer', 'min:1'],
                 'first_action' => ['required', 'string', 'max:100', 'different:second_action', 'regex:/\A[a-z][a-z0-9._:-]*\z/'],

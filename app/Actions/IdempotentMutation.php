@@ -59,7 +59,7 @@ class IdempotentMutation
                 return $existing;
             }
 
-            $guard = preg_match('/^(?:playground\.)?(?:policies\.|resources\.update|memberships\.(?:store|update)|access\.approve)/', $operation) ? app(DutyRules::class) : null;
+            $guard = preg_match('/^(?:playground\.)?(?:teams\.(?:join|grant)|policies\.|resources\.update|memberships\.(?:store|update)|access\.approve)/', $operation) ? app(DutyRules::class) : null;
             $time = now();
             $before = $guard?->conflicts($time);
             $result = $mutate();

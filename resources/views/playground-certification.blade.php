@@ -11,6 +11,9 @@
         @else
             <h2 class="text-xl font-semibold">Revocation preview</h2>
             <p class="my-3 font-semibold text-rose-900">Allowed → Denied · 1 person · 1 resource · 1 action</p>
+            @foreach ($sources['teams'] ?? [] as $team)
+                <p>Exclude this person from grant #{{ $team['grant_id'] }} on {{ $team['name'] }}. They will stay on the team.</p>
+            @endforeach
             @foreach ($sources['policies'] as $grant)
                 <p>Exclude this membership from policy #{{ $grant['id'] }} for this role and action, including future edits to this rule.</p>
             @endforeach

@@ -14,6 +14,7 @@ use App\Http\Controllers\PlaygroundMembershipController;
 use App\Http\Controllers\PlaygroundPolicyController;
 use App\Http\Controllers\PlaygroundSessionController;
 use App\Http\Controllers\PolicyHistoryController;
+use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +60,16 @@ Route::middleware('auth:web')->group(function (): void {
         ->name('playground.')
         ->group(function (): void {
             Route::get('/', [PlaygroundController::class, 'organization'])->name('organization');
+            Route::controller(TeamController::class)->prefix('teams')->name('teams.')->group(function (): void {
+                Route::get('/', 'index')->name('index');
+                Route::get('/{team}', 'index')->whereNumber('team')->name('show');
+                Route::post('/', 'mutate')->name('store');
+                Route::delete('/{team}', 'mutate')->whereNumber('team')->name('destroy');
+                Route::post('/{team}/members', 'mutate')->whereNumber('team')->name('join');
+                Route::delete('/{team}/members/{entry}', 'mutate')->whereNumber(['team', 'entry'])->name('leave');
+                Route::post('/{team}/grants', 'mutate')->whereNumber('team')->name('grant');
+                Route::delete('/{team}/grants/{entry}', 'mutate')->whereNumber(['team', 'entry'])->name('revoke');
+            });
             Route::controller(DutyRuleController::class)->prefix('duties')->name('duties.')->group(function (): void {
                 Route::get('/', 'index')->name('index');
                 Route::post('/preview', 'preview')->name('preview');

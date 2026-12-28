@@ -9,6 +9,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\Policy;
 use App\Tenancy\OrganizationContext;
+use Illuminate\Support\Facades\DB;
 
 class PermissionMatrix
 {
@@ -47,6 +48,7 @@ class PermissionMatrix
         $actions = isset($filters['action']) ? [$filters['action']] : ['read', 'write'];
         $customActions = Policy::query()->whereNotIn('action', ['read', 'write'])
             ->distinct()->orderBy('action')->limit(100)->pluck('action');
+        $customActions = $customActions->merge(DB::table('team_grants')->where('organization_id', $organization->id)->whereNotIn('action', ['read', 'write'])->distinct()->orderBy('action')->limit(100)->pluck('action'))->unique()->sort();
         $asOf = now()->utc();
         $environment = app()->environment();
         $rows = $this->evaluate->forMemberships($members->getCollection(), $resources->getCollection(), $actions, $asOf);

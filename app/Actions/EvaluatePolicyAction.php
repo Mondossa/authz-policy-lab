@@ -83,7 +83,7 @@ class EvaluatePolicyAction
      * @param  Collection<int, Membership>  $members
      * @param  Collection<int, resource>  $resources
      * @param  list<string>  $actions
-     * @return array<int, array<int, array<string, array{allowed:bool, duty_conflicts:list<int>, effect:?PolicyEffect, temporary:bool, grant_id:?int, expires_at:?DateTimeInterface, rules:list<array{policy:Policy, mismatch:?string}>}>>>
+     * @return array<int, array<int, array<string, array{allowed:bool, teams:list<array{id:int,name:string,grant_id:int}>, duty_conflicts:list<int>, effect:?PolicyEffect, temporary:bool, grant_id:?int, expires_at:?DateTimeInterface, rules:list<array{policy:Policy, mismatch:?string}>}>>>
      */
     public function forMemberships(Collection $members, Collection $resources, array $actions, DateTimeInterface $time, bool $details = true): array
     {
@@ -142,6 +142,21 @@ class EvaluatePolicyAction
             }
         }
 
+        $inherited = [];
+        $teamGrants = DB::table('team_grants as g')
+            ->join('teams as t', 't.id', '=', 'g.team_id')
+            ->join('team_members as m', 'm.team_id', '=', 'g.team_id')
+            ->where('g.organization_id', $organizationId)->where('m.organization_id', $organizationId)->where('t.organization_id', $organizationId)
+            ->whereIntegerInRaw('m.membership_id', $members->modelKeys())
+            ->whereIntegerInRaw('g.resource_id', $resourceIds)->whereIn('g.action', $actions)
+            ->whereNotExists(function ($query) use ($organizationId): void {
+                $query->selectRaw('1')->from('review_team_exclusions')->where('organization_id', $organizationId)
+                    ->whereColumn('membership_id', 'm.membership_id')->whereColumn('team_grant_id', 'g.id');
+            })->orderBy('g.id')->get(['m.membership_id', 'g.resource_id', 'g.action', 'g.id', 'g.team_id', 't.name']);
+        foreach ($teamGrants as $source) {
+            $inherited[$source->membership_id][$source->resource_id][$source->action][] = ['id' => $source->team_id, 'name' => $source->name, 'grant_id' => $source->id];
+        }
+
         $eligible = $members->filter(fn (Membership $member): bool => $member->role === OrganizationRole::Member);
         $expiries = [];
         if ($eligible->isNotEmpty()) {
@@ -186,10 +201,12 @@ class EvaluatePolicyAction
                     }
                     $grant = $expiries[$member->id][$member->user_id][$resource->id][$action] ?? null;
                     $expiry = $grant?->expires_at;
+                    $teams = $inherited[$member->id][$resource->id][$action] ?? [];
                     $temporary = $expiry !== null && $time < $expiry;
                     $rows[$member->id][$resource->id][$action] = [
                         'duty_conflicts' => [],
-                        'allowed' => $effect === PolicyEffect::Allow || ($effect === null && $temporary),
+                        'allowed' => $effect === PolicyEffect::Allow || ($effect === null && ($temporary || $teams !== [])),
+                        'teams' => $teams,
                         'effect' => $effect,
                         'temporary' => $temporary,
                         'grant_id' => $grant?->grant_id,
