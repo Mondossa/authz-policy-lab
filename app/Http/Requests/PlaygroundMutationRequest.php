@@ -11,6 +11,9 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
 {
     public function ability(): string
     {
+        if (str_starts_with($this->operation(), 'roles.')) {
+            return 'manageMemberships';
+        }
         if (str_starts_with($this->operation(), 'reviews.') || str_starts_with($this->operation(), 'duties.')) {
             return 'reviewAccess';
         }
@@ -41,7 +44,8 @@ class PlaygroundMutationRequest extends CatalogMutationRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $rules = match ($this->operation()) {
+        $operation = $this->operation();
+        $rules = match (str_starts_with($operation, 'roles.') ? 'teams.'.substr($operation, 6) : $operation) {
             'teams.store' => ['name' => ['required', 'string', 'max:100']],
             'teams.join' => ['membership_id' => ['required', 'integer', 'min:1']],
             'teams.grant' => ['resource_id' => ['required', 'integer', 'min:1'], 'action' => ['required', 'string', 'max:100', 'regex:/\A[a-z][a-z0-9._:-]*\z/']],

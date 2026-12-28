@@ -114,6 +114,10 @@ class AccessReviews
 
         $teams = $cell['teams'] ? ['teams' => $cell['teams']] : [];
 
+        if ($cell['custom_roles']) {
+            $teams['custom_roles'] = $cell['custom_roles'];
+        }
+
         return json_encode($teams + ['policies' => $policies, 'grant_id' => $cell['temporary'] ? $cell['grant_id'] : null, 'temporary_until' => $cell['temporary'] ? $cell['expires_at']->toISOString() : null], JSON_THROW_ON_ERROR);
     }
 
@@ -151,7 +155,7 @@ class AccessReviews
         abort_if($item->status === 'flag' && $decision === 'flag', 409);
         if ($decision === 'revoke') {
             abort_unless(hash_equals($impact['preview'], $fields['preview']), 409, 'Preview the revocation again.');
-            foreach ($impact['sources']['teams'] ?? [] as $team) {
+            foreach (array_merge($impact['sources']['teams'] ?? [], $impact['sources']['custom_roles'] ?? []) as $team) {
                 $this->table('team_exclusions')->insert(['organization_id' => $this->tenant(), 'membership_id' => $item->membership_id, 'team_grant_id' => $team['grant_id']]);
             }
             foreach ($impact['sources']['policies'] as $policy) {

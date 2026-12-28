@@ -12,6 +12,7 @@
             <file>tests/Feature/AccessRequestTest.php</file>
             <file>tests/Feature/TwoFactorTest.php</file>
             <file>tests/Feature/NotificationTest.php</file>
+            <file>tests/Feature/CustomRoleTest.php</file>
             <file>tests/Feature/TeamTest.php</file>
             <file>tests/Feature/DutyRuleTest.php</file>
             <file>tests/Feature/AccessReviewTest.php</file>

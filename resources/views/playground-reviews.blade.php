@@ -60,6 +60,9 @@
                 <div>
                     <h3 class="font-semibold">#{{ $row->id }} · {{ $row->person }} (user #{{ $row->user_id }}) · {{ str($row->role)->headline() }}</h3>
                     <p class="mt-1">{{ $row->action }} · {{ $row->resource_name }} #{{ $row->resource_id }}</p>
+                    @foreach ($row->sources['custom_roles'] ?? [] as $role)
+                        <p class="text-teal-800">Custom role · {{ $role['name'] }} · grant #{{ $role['grant_id'] }}</p>
+                    @endforeach
                     @foreach ($row->sources['teams'] ?? [] as $team)
                         <p class="text-indigo-800">Inherited from {{ $team['name'] }} · grant #{{ $team['grant_id'] }}</p>
                     @endforeach
