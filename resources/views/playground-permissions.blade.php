@@ -104,8 +104,11 @@
                                                 <span class="mt-1 block text-xs text-slate-600">{{ $cell['duty_conflicts'] ? 'Separation of duties #'.implode(', #', $cell['duty_conflicts']) : match ($cell['effect']) {
                                                     \App\Enums\PolicyEffect::Deny => 'Explicit deny',
                                                     \App\Enums\PolicyEffect::Allow => $cell['temporary'] ? 'Role + temporary grant' : 'Role policy',
-                                                    null => $cell['temporary'] ? 'Temporary grant' : 'No matching grant',
+                                                    null => $cell['temporary'] ? 'Temporary grant' : ($cell['teams'] ? 'Team grant' : 'No matching grant'),
                                                 } }}</span>
+                                                @foreach ($cell['teams'] as $team)
+                                                    <span class="mt-1 block break-words text-xs font-medium text-indigo-800">{{ $cell['allowed'] ? 'Inherited from' : 'Blocked team grant from' }} {{ $team['name'] }} #{{ $team['id'] }}</span>
+                                                @endforeach
                                                 @if ($cell['expires_at'])
                                                     <span class="mt-1 block text-xs font-medium text-amber-900">
                                                         {{ $cell['temporary'] ? ($cell['allowed'] ? 'Grant expires' : 'Blocked grant expires') : 'Grant expired' }} {{ $cell['expires_at']->utc()->toDateTimeString() }}

@@ -72,7 +72,7 @@ class AccessReviews
         $id = $this->table('campaigns')->insertGetId(['organization_id' => $this->tenant(), 'creator_id' => $actor->id, 'creator' => $actor->name, 'name' => $fields['name'], 'due_on' => $fields['due_on'], 'created_at' => $time]);
         $count = 0;
         Resource::query()->chunkById(10, function (Collection $resources) use ($time, $id, &$count): void {
-            $actions = Policy::query()->whereIntegerInRaw('resource_id', $resources->modelKeys())->distinct()->pluck('action')->merge(['read', 'write'])->unique()->values()->all();
+            $actions = Policy::query()->whereIntegerInRaw('resource_id', $resources->modelKeys())->distinct()->pluck('action')->merge(DB::table('team_grants')->where('organization_id', $this->tenant())->whereIntegerInRaw('resource_id', $resources->modelKeys())->distinct()->pluck('action'))->merge(['read', 'write'])->unique()->values()->all();
             foreach (array_chunk($actions, 25) as $batch) {
                 Membership::query()->with('user:id,name')->chunkById(50, function (Collection $members) use ($resources, $batch, $time, $id, &$count): void {
                     $rows = $this->evaluate->forMemberships($members, $resources, $batch, $time);
@@ -112,7 +112,9 @@ class AccessReviews
             }
         }
 
-        return json_encode(['policies' => $policies, 'grant_id' => $cell['temporary'] ? $cell['grant_id'] : null, 'temporary_until' => $cell['temporary'] ? $cell['expires_at']->toISOString() : null], JSON_THROW_ON_ERROR);
+        $teams = $cell['teams'] ? ['teams' => $cell['teams']] : [];
+
+        return json_encode($teams + ['policies' => $policies, 'grant_id' => $cell['temporary'] ? $cell['grant_id'] : null, 'temporary_until' => $cell['temporary'] ? $cell['expires_at']->toISOString() : null], JSON_THROW_ON_ERROR);
     }
 
     private function item(int $campaign, int $id): stdClass
@@ -149,6 +151,9 @@ class AccessReviews
         abort_if($item->status === 'flag' && $decision === 'flag', 409);
         if ($decision === 'revoke') {
             abort_unless(hash_equals($impact['preview'], $fields['preview']), 409, 'Preview the revocation again.');
+            foreach ($impact['sources']['teams'] ?? [] as $team) {
+                $this->table('team_exclusions')->insert(['organization_id' => $this->tenant(), 'membership_id' => $item->membership_id, 'team_grant_id' => $team['grant_id']]);
+            }
             foreach ($impact['sources']['policies'] as $policy) {
                 $this->table('exclusions')->insert(['organization_id' => $this->tenant(), 'membership_id' => $item->membership_id, 'policy_id' => $policy['id'], 'role' => $item->role, 'action' => $item->action]);
             }

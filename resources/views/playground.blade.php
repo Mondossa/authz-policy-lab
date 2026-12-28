@@ -97,6 +97,7 @@
                     <a href="{{ route('playground.reviews.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Access reviews</a>
                 @endcan
                 @can('manageCatalog', $organization)
+                    <a href="{{ route('playground.teams.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Teams</a>
                     <a href="{{ route('playground.permissions.index', $organization) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Permission matrix</a>
                     <a href="{{ route('playground.resources.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Manage resources</a>
                 @endcan
