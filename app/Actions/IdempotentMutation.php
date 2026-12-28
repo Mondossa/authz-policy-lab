@@ -59,7 +59,11 @@ class IdempotentMutation
                 return $existing;
             }
 
+            $guard = preg_match('/^(?:playground\.)?(?:policies\.|resources\.update|memberships\.(?:store|update)|access\.approve)/', $operation) ? app(DutyRules::class) : null;
+            $time = now();
+            $before = $guard?->conflicts($time);
             $result = $mutate();
+            $guard?->rejectNew($before, $time);
             $stored = new IdempotencyKey;
             $stored->forceFill([
                 'organization_id' => $organizationId,

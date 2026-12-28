@@ -101,7 +101,7 @@
                                                     'bg-rose-100 text-rose-950' => !$cell['allowed'] && $cell['effect'],
                                                     'bg-stone-100 text-slate-700' => !$cell['allowed'] && !$cell['effect'],
                                                 ])>{{ $cell['allowed'] ? 'Allowed' : 'Denied' }}</span>
-                                                <span class="mt-1 block text-xs text-slate-600">{{ match ($cell['effect']) {
+                                                <span class="mt-1 block text-xs text-slate-600">{{ $cell['duty_conflicts'] ? 'Separation of duties #'.implode(', #', $cell['duty_conflicts']) : match ($cell['effect']) {
                                                     \App\Enums\PolicyEffect::Deny => 'Explicit deny',
                                                     \App\Enums\PolicyEffect::Allow => $cell['temporary'] ? 'Role + temporary grant' : 'Role policy',
                                                     null => $cell['temporary'] ? 'Temporary grant' : 'No matching grant',
@@ -113,6 +113,9 @@
                                                 @endif
                                             </summary>
                                             <div class="mt-2 max-w-xs space-y-2 rounded-lg bg-stone-100 p-3 text-xs leading-5 text-slate-700">
+                                                @if ($cell['duty_conflicts'])
+                                                    <p>Both actions are blocked while conflicting grants overlap.</p>
+                                                @endif
                                                 @if ($cell['effect'] === \App\Enums\PolicyEffect::Deny)
                                                     <p>Explicit denial overrides all grants.</p>
                                                 @endif

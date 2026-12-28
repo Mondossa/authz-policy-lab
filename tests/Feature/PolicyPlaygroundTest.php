@@ -2,17 +2,56 @@
 
 declare(strict_types=1);
 
+use App\Enums\OrganizationRole;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Models\Policy;
 use App\Models\Resource;
 use App\Models\User;
 use App\Tenancy\OrganizationContext;
 use Database\Seeders\ResourceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
+
+test('the viewer dashboard keeps a bounded query count for a full page of resources', function () {
+    $organization = Organization::factory()->create();
+    $viewer = User::factory()->create();
+    $context = app(OrganizationContext::class);
+    $createResources = function (int $count) use ($context, $organization): void {
+        $context->run($organization->id, function () use ($count, $organization): void {
+            $resources = Resource::factory()->count($count)->for($organization)->create();
+            foreach ($resources as $resource) {
+                Policy::factory()->for($organization)->for($resource)->create(['role' => OrganizationRole::Viewer]);
+            }
+        });
+    };
+    $context->run($organization->id, fn () => Membership::factory()->for($organization)->for($viewer)
+        ->create(['role' => OrganizationRole::Viewer]));
+    $this->actingAs($viewer, 'web');
+    $url = route('playground.organization', $organization);
+    $measureQueries = function () use ($url): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $this->get($url)->assertOk();
+
+            return count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    };
+
+    $createResources(1);
+    $singleResourceQueries = $measureQueries();
+    $createResources(14);
+    expect($measureQueries())->toBe($singleResourceQueries)
+        ->toBeLessThanOrEqual(10);
+});
 
 test('viewers can open readable resources and see clear read and write decisions', function () {
     $this->artisan('db:seed')

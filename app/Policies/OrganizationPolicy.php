@@ -31,6 +31,16 @@ class OrganizationPolicy
         return $this->authorizeRoles($user, $organization, [OrganizationRole::Member->value]);
     }
 
+    public function viewDuties(User $user, Organization $organization): Response
+    {
+        return $this->authorizeRoles($user, $organization, [OrganizationRole::OrgOwner->value, OrganizationRole::OrgAdmin->value, OrganizationRole::Auditor->value]);
+    }
+
+    public function viewCertifications(User $user, Organization $organization): Response
+    {
+        return $this->authorizeRoles($user, $organization, [OrganizationRole::OrgOwner->value, OrganizationRole::Auditor->value]);
+    }
+
     public function reviewAccess(User $user, Organization $organization): Response
     {
         return $this->authorizeRoles($user, $organization, [OrganizationRole::OrgOwner->value]);

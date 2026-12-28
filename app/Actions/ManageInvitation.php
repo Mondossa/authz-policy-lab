@@ -90,6 +90,7 @@ class ManageInvitation
             $membership->organization()->associate($organizationId);
             $membership->user()->associate($user);
             $membership->save();
+            app(DutyRules::class)->rejectNew([], now(), $membership->id);
             $invite->delete();
             (new IdempotencyKey)->forceFill([
                 'organization_id' => $organizationId,
