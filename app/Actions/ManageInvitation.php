@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class ManageInvitation
 {
-    public function __construct(private readonly OrganizationContext $context, private readonly AuditTrail $audit) {}
+    public function __construct(private readonly OrganizationContext $context, private readonly AuditTrail $audit, private readonly NotificationInbox $inbox) {}
 
     /** @param array<string,mixed> $fields */
     public function invite(Organization $organization, array $fields): Invitation
@@ -101,6 +101,7 @@ class ManageInvitation
                 'body' => null,
                 'expires_at' => now()->addDay(),
             ])->save();
+            $this->inbox->joined($membership);
             $this->audit->append($organizationId, $invite->role, $operation, $membership->id);
 
             return $user;

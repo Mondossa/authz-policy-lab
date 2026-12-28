@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuditExportController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PlaygroundAccessRequestController;
 use App\Http\Controllers\PlaygroundAuditController;
 use App\Http\Controllers\PlaygroundCatalogController;
@@ -42,6 +43,10 @@ Route::middleware('auth:web')->group(function (): void {
         Route::delete('/authenticator', [TwoFactorController::class, 'disable'])->name('disable');
     });
     Route::post('/logout', [PlaygroundSessionController::class, 'destroy'])->name('logout');
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/summary', [NotificationController::class, 'summary'])->name('notifications.summary');
+    Route::get('/notifications/live', [NotificationController::class, 'live'])->middleware('throttle:45,1,notifications')->name('notifications.live');
+    Route::post('/notifications/{item}/read', [NotificationController::class, 'read'])->whereNumber('item')->name('notifications.read');
     Route::get('/playground', [PlaygroundController::class, 'index'])->name('playground.index');
 
     Route::prefix('/playground/organizations/{organization}')
