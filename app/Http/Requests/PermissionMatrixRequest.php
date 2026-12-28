@@ -26,6 +26,7 @@ class PermissionMatrixRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'custom_role' => ['nullable', 'integer', 'min:1'],
             'person' => ['nullable', 'string', 'max:100'],
             'role' => ['nullable', Rule::enum(OrganizationRole::class)],
             'resource' => ['nullable', 'string', 'max:100'],

@@ -9,6 +9,7 @@ use App\Actions\ManageTeams;
 use App\Http\Requests\PlaygroundMutationRequest;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 
@@ -16,11 +17,12 @@ class TeamController extends Controller
 {
     public function __construct(private readonly ManageTeams $teams) {}
 
-    public function index(Organization $organization, ?int $team = null): Response
+    public function index(Request $request, Organization $organization, ?int $team = null): Response
     {
-        Gate::authorize('manageCatalog', $organization);
+        $customRoles = $request->routeIs('playground.roles.*');
+        Gate::authorize($customRoles ? 'manageMemberships' : 'manageCatalog', $organization);
 
-        return response()->view('playground-teams', compact('organization') + $this->teams->dashboard($team))->header('Cache-Control', 'private, no-store');
+        return response()->view('playground-teams', compact('organization', 'customRoles') + $this->teams->dashboard($team, $customRoles))->header('Cache-Control', 'private, no-store');
     }
 
     public function mutate(PlaygroundMutationRequest $request, Organization $organization, IdempotentMutation $mutations): RedirectResponse
@@ -33,9 +35,11 @@ class TeamController extends Controller
 
             return ['status' => 200, 'body' => ['id' => $id], 'subject_id' => $id];
         });
-        $target = $operation === 'teams.store' ? $response->getData()->id : $team;
+        [$category,$command] = explode('.', $operation, 2);
+        $target = $command === 'store' ? $response->getData()->id : $team;
 
-        return ($operation === 'teams.destroy' ? to_route('playground.teams.index', $organization, 303) : to_route('playground.teams.show', [$organization, $target], 303))->with('team-status', match ($operation) {
+        return ($command === 'destroy' ? to_route('playground.'.$category.'.index', $organization, 303) : to_route('playground.'.$category.'.show', [$organization, $target], 303))->with('team-status', match ($operation) {
+            'roles.store' => 'Custom role created.','roles.destroy' => 'Custom role deleted.','roles.join' => 'Role assigned.','roles.leave' => 'Role removed.','roles.grant' => 'Permission assigned to role.','roles.revoke' => 'Permission revoked from role.',
             'teams.store' => 'Team created.','teams.destroy' => 'Team deleted.','teams.join' => 'Person added.','teams.leave' => 'Person removed.','teams.grant' => 'Permission assigned.','teams.revoke' => 'Team permission revoked.',
         });
     }

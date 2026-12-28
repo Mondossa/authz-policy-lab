@@ -11,6 +11,9 @@
         @else
             <h2 class="text-xl font-semibold">Revocation preview</h2>
             <p class="my-3 font-semibold text-rose-900">Allowed → Denied · 1 person · 1 resource · 1 action</p>
+            @foreach ($sources['custom_roles'] ?? [] as $role)
+                <p>Exclude this person from grant #{{ $role['grant_id'] }} on custom role {{ $role['name'] }}. Their other role permissions stay intact.</p>
+            @endforeach
             @foreach ($sources['teams'] ?? [] as $team)
                 <p>Exclude this person from grant #{{ $team['grant_id'] }} on {{ $team['name'] }}. They will stay on the team.</p>
             @endforeach

@@ -91,6 +91,7 @@
                     <a href="{{ route('playground.access.index', $organization) }}" class="rounded-md border border-teal-800 px-4 py-2 text-sm font-semibold text-teal-900 hover:bg-teal-50">Access requests</a>
                 @endcan
                 @can('manageMemberships', $organization)
+                    <a href="{{ route('playground.roles.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Custom roles</a>
                     <a href="{{ route('playground.memberships.index', $organization) }}" class="rounded-md bg-teal-800 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-900">Manage members</a>
                 @endcan
                 @can('viewCertifications', $organization)

@@ -39,6 +39,16 @@
         <label class="grid gap-2 font-medium">Action
             <input name="action" list="matrix-actions" spellcheck="false" maxlength="100" value="{{ $filters['action'] ?? '' }}" placeholder="Read and write" class="min-w-0 rounded-md border border-slate-300 p-2.5">
         </label>
+        @if ($customRoles->isNotEmpty())
+            <label class="grid gap-2 font-medium">Custom role
+                <select name="custom_role" class="min-w-0 rounded-md border border-slate-300 bg-white p-2.5">
+                    <option value="">Any custom role or none</option>
+                    @foreach ($customRoles as $id => $name)
+                        <option value="{{ $id }}" @selected(($filters['custom_role'] ?? null) == $id)>{{ $name }}</option>
+                    @endforeach
+                </select>
+            </label>
+        @endif
         <datalist id="matrix-actions">
             <option value="read"></option>
             <option value="write"></option>
@@ -89,6 +99,9 @@
                             <th scope="row" class="sticky left-0 border-r border-stone-200 bg-white p-4">
                                 <span class="block max-w-40 break-words font-semibold">{{ $member->name }}</span>
                                 <span class="mt-1 block text-xs font-normal text-slate-600">{{ str($member->role->value)->headline() }} &middot; #{{ $member->user_id }}</span>
+                                @foreach ($assignedRoles->get($member->id, []) as $assignment)
+                                    <span class="mt-2 block max-w-40 break-words rounded bg-teal-50 px-2 py-1 text-xs font-medium text-teal-900">{{ $customRoles[$assignment->team_id] }}</span>
+                                @endforeach
                             </th>
                             @foreach ($resources as $resource)
                                 <td class="border-l border-stone-200 px-4 py-2">
@@ -104,8 +117,11 @@
                                                 <span class="mt-1 block text-xs text-slate-600">{{ $cell['duty_conflicts'] ? 'Separation of duties #'.implode(', #', $cell['duty_conflicts']) : match ($cell['effect']) {
                                                     \App\Enums\PolicyEffect::Deny => 'Explicit deny',
                                                     \App\Enums\PolicyEffect::Allow => $cell['temporary'] ? 'Role + temporary grant' : 'Role policy',
-                                                    null => $cell['temporary'] ? 'Temporary grant' : ($cell['teams'] ? 'Team grant' : 'No matching grant'),
+                                                    null => $cell['temporary'] ? 'Temporary grant' : ($cell['custom_roles'] ? 'Custom role grant' : ($cell['teams'] ? 'Team grant' : 'No matching grant')),
                                                 } }}</span>
+                                                @foreach ($cell['custom_roles'] as $role)
+                                                    <span class="mt-1 block break-words text-xs font-medium text-teal-900">{{ $cell['allowed'] ? 'Inherited from custom role' : 'Blocked custom role' }} {{ $role['name'] }} #{{ $role['id'] }}</span>
+                                                @endforeach
                                                 @foreach ($cell['teams'] as $team)
                                                     <span class="mt-1 block break-words text-xs font-medium text-indigo-800">{{ $cell['allowed'] ? 'Inherited from' : 'Blocked team grant from' }} {{ $team['name'] }} #{{ $team['id'] }}</span>
                                                 @endforeach

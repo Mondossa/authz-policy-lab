@@ -27,9 +27,9 @@ class ManageTeams
     }
 
     /** @return array<string,mixed> */
-    public function dashboard(?int $id): array
+    public function dashboard(?int $id, bool $customRoles): array
     {
-        $teams = $this->table('teams')->orderBy('name')->get();
+        $teams = $this->table('teams')->where('kind', $customRoles ? 'custom_role' : 'team')->orderBy('name')->get();
         $team = $id === null ? $teams->first() : ($teams->firstWhere('id', $id) ?? abort(404));
         if (! $team) {
             return compact('teams', 'team');
@@ -46,25 +46,31 @@ class ManageTeams
     public function handle(string $operation, ?int $id, ?int $entry, array $fields): int
     {
         $tenant = $this->tenant();
-        if ($operation === 'teams.store') {
+        [$category,$command] = explode('.', $operation, 2);
+        $kind = match ($category) {
+            'roles' => 'custom_role','teams' => 'team'
+        };
+        $label = $kind === 'custom_role' ? 'custom role' : 'team';
+        $groups = $this->table('teams')->where('kind', $kind);
+        if ($command === 'store') {
             $name = Str::squish($fields['name']);
             $normalized = Str::lower($name);
-            if ($name === '' || $this->table('teams')->where('normalized', $normalized)->exists()) {
-                throw ValidationException::withMessages(['name' => 'Choose a unique, non-empty team name.']);
+            if ($name === '' || $groups->where('normalized', $normalized)->exists()) {
+                throw ValidationException::withMessages(['name' => "Choose a unique, non-empty {$label} name."]);
             }
 
-            return $this->table('teams')->insertGetId(['organization_id' => $tenant, 'name' => $name, 'normalized' => $normalized]);
+            return $this->table('teams')->insertGetId(['organization_id' => $tenant, 'kind' => $kind, 'name' => $name, 'normalized' => $normalized]);
         }
-        $team = $this->table('teams')->where('id', $id);
+        $team = $groups->where('id', $id);
         abort_unless($team->exists(), 404);
-        if ($operation === 'teams.destroy') {
+        if ($command === 'destroy') {
             $team->delete();
 
             return $id;
         }
-        $isMember = in_array($operation, ['teams.join', 'teams.leave'], true);
+        $isMember = in_array($command, ['join', 'leave'], true);
         $records = $this->table($isMember ? 'team_members' : 'team_grants')->where('team_id', $id);
-        if (in_array($operation, ['teams.leave', 'teams.revoke'], true)) {
+        if (in_array($command, ['leave', 'revoke'], true)) {
             abort_unless($records->where('id', $entry)->delete(), 404);
 
             return $entry;
@@ -72,7 +78,7 @@ class ManageTeams
         $values = $isMember ? ['membership_id' => Membership::query()->findOrFail($fields['membership_id'])->id] :
         ['resource_id' => Resource::query()->findOrFail($fields['resource_id'])->id, 'action' => $fields['action']];
         if ($records->where($values)->exists()) {
-            throw ValidationException::withMessages(['team' => $isMember ? 'This person already belongs to this team.' : 'This team already has that grant.']);
+            throw ValidationException::withMessages(['team' => $isMember ? "This person already has this {$label} assignment." : "This {$label} already has that grant."]);
         }
 
         return $records->insertGetId(['organization_id' => $tenant, 'team_id' => $id] + $values);
